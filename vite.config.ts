@@ -17,7 +17,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
-        'favicon.svg',
+        'favicon.png',
+        'app-logo.png',
         'apple-touch-icon.png',
         'pwa-192x192.png',
         'pwa-512x512.png',
@@ -28,8 +29,8 @@ export default defineConfig({
         short_name: 'රබර් වත්ත',
         description:
           'දෛනික කිරි, ලොරි බෝලේ මිනුම්, ඔට්ටපාලු සහ සේවක වැටුප් කළමනාකරණ Mobile App එක',
-        theme_color: '#064e3b',
-        background_color: '#fafaf9',
+        theme_color: '#123d22',
+        background_color: '#123d22',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

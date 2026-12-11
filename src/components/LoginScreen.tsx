@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Trees, ShieldCheck, Smartphone, Globe, LogIn, UserPlus, Database } from 'lucide-react';
+import { ShieldCheck, Smartphone, LogIn, UserPlus, Database } from 'lucide-react';
 import { useEstate } from '../context/EstateContext';
 import { t } from '../i18n/translations';
 import { UserRole } from '../types/estate';
@@ -20,7 +20,7 @@ export const LoginScreen: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<UserRole>('owner');
+  const [role] = useState<UserRole>('owner');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -48,61 +48,71 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-emerald-900 to-stone-900 flex flex-col">
+    <div className="min-h-screen bg-[#123d22] flex flex-col">
       <MobileInstallBanner lang={lang} />
-      <div className="flex-1 flex flex-col justify-center items-center p-4 pt-safe pb-safe">
-      {/* Top Language Switcher */}
-      <div className="w-full max-w-md flex justify-end mb-4">
-        <div className="inline-flex items-center bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/20">
-          <Globe className="w-4 h-4 text-emerald-200 ml-2 mr-1" />
-          <button
-            type="button"
-            onClick={() => setLang('si')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-              lang === 'si' ? 'bg-white text-emerald-950 shadow-xs' : 'text-white/80 hover:text-white'
-            }`}
-          >
-            සිංහල
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang('en')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-              lang === 'en' ? 'bg-white text-emerald-950 shadow-xs' : 'text-white/80 hover:text-white'
-            }`}
-          >
-            English
-          </button>
+
+      {/* Top Forest Hero with Custom App Icon */}
+      <div className="pt-safe px-5 pt-4 pb-8 text-white max-w-md w-full mx-auto">
+        <div className="flex items-center justify-between mb-6">
+          <span className="text-xs font-extrabold text-[#c4f06b] tracking-wide uppercase">
+            Rubber Estate OS
+          </span>
+          <div className="inline-flex items-center bg-[#1c5331] p-1 rounded-full border border-white/10">
+            <button
+              type="button"
+              onClick={() => setLang('si')}
+              className={`px-3 py-1 rounded-full text-xs font-extrabold transition cursor-pointer ${
+                lang === 'si' ? 'bg-[#c4f06b] text-[#11381e]' : 'text-white/80'
+              }`}
+            >
+              සිංහල
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-3 py-1 rounded-full text-xs font-extrabold transition cursor-pointer ${
+                lang === 'en' ? 'bg-[#c4f06b] text-[#11381e]' : 'text-white/80'
+              }`}
+            >
+              English
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <img
+            src="/app-logo.png"
+            alt="Rubber Estate App Icon"
+            className="w-18 h-18 sm:w-20 sm:h-20 rounded-[22px] object-cover ring-2 ring-[#c4f06b] shadow-2xl shrink-0"
+          />
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
+              {db.settings.estateName || t(lang, 'රබර් වතු කළමනාකරණය', 'Rubber Estate Manager')}
+            </h1>
+            <p className="text-white/75 text-xs mt-1 leading-relaxed">
+              {t(
+                lang,
+                'දෛනික කිරි, ලොරි බෝලේ මිනුම්, ඔට්ටපාලු සහ සේවක වැටුප්',
+                'Daily Latex, Lorry Bole Readings & Worker Payroll'
+              )}
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-emerald-100">
-        {/* Header */}
-        <div className="bg-emerald-800 px-6 py-7 text-white text-center relative overflow-hidden">
-          <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-xs mx-auto flex items-center justify-center mb-3 border border-white/25">
-            <Trees className="w-8 h-8 text-emerald-200" />
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">
-            {db.settings.estateName || t(lang, 'රබර් වතු කළමනාකරණ පද්ධතිය', 'Rubber Estate Manager')}
-          </h1>
-          <p className="text-emerald-100/90 text-sm mt-1">
-            {t(
-              lang,
-              'දෛනික කිරි, ලොරි බෝලේ මිනුම් සහ සේවක වැටුප් කළමනාකරණය',
-              'Daily Latex, Lorry Bole Readings & Worker Payroll System'
-            )}
-          </p>
-        </div>
-
-        <div className="p-6 space-y-5">
+      {/* Bottom Curved Sheet */}
+      <div className="flex-1 bg-[#f4f6f3] rounded-t-[32px] px-4 py-6 pb-safe">
+        <div className="max-w-md w-full mx-auto bg-white rounded-[28px] p-5 sm:p-6 shadow-[0_8px_30px_rgba(17,60,33,0.06)] space-y-5">
           {isCloudConnected ? (
             <>
-              <div className="flex bg-stone-100 p-1 rounded-xl">
+              <div className="flex bg-[#f4f6f3] p-1 rounded-full">
                 <button
                   type="button"
                   onClick={() => setMode('signin')}
-                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                    mode === 'signin' ? 'bg-white text-emerald-900 shadow-xs' : 'text-slate-600'
+                  className={`flex-1 py-2.5 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                    mode === 'signin'
+                      ? 'bg-[#1d6336] text-white shadow-xs'
+                      : 'text-slate-600'
                   }`}
                 >
                   {t(lang, 'පිවිසෙන්න (Login)', 'Sign In')}
@@ -110,21 +120,23 @@ export const LoginScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMode('signup')}
-                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                    mode === 'signup' ? 'bg-white text-emerald-900 shadow-xs' : 'text-slate-600'
+                  className={`flex-1 py-2.5 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                    mode === 'signup'
+                      ? 'bg-[#1d6336] text-white shadow-xs'
+                      : 'text-slate-600'
                   }`}
                 >
-                  {t(lang, 'නව ගිණුමක් (Register)', 'Create Account')}
+                  {t(lang, 'නව ගිණුමක් (Register)', 'Register')}
                 </button>
               </div>
 
               {error && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
                   {error}
                 </div>
               )}
               {info && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
                   {info}
                 </div>
               )}
@@ -133,7 +145,7 @@ export const LoginScreen: React.FC = () => {
                 {mode === 'signup' && (
                   <>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
                         {t(lang, 'සම්පූර්ණ නම', 'Full Name')}
                       </label>
                       <input
@@ -142,21 +154,21 @@ export const LoginScreen: React.FC = () => {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder={t(lang, 'උදා: සුනිල් පෙරේරා', 'e.g. Sunil Perera')}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#f9faf8] focus:bg-white focus:border-[#1d6336] outline-none"
                       />
                     </div>
-                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+                    <div className="p-3 rounded-2xl bg-[#eef8dc] text-xs text-[#174d29] font-medium leading-relaxed">
                       {t(
                         lang,
                         '🔒 පළමුව සාදන ගිණුම ස්වයංක්‍රීයව වතු හිමිකරු (Owner) ලෙසත්, ඉන්පසු සාදන ගිණුම් වත්ත බලාගන්නා (Supervisor) ලෙසත් සකස් වේ.',
-                        '🔒 The first account registered automatically becomes Estate Owner; subsequent accounts default to Supervisor.'
+                        '🔒 The first account registered becomes Estate Owner; subsequent accounts default to Supervisor.'
                       )}
                     </div>
                   </>
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     {t(lang, 'විද්‍යුත් තැපෑල (Email)', 'Email Address')}
                   </label>
                   <input
@@ -164,13 +176,13 @@ export const LoginScreen: React.FC = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="owner@estate.lk"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"
+                    placeholder="ushansan99@gmail.com"
+                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#f9faf8] focus:bg-white focus:border-[#1d6336] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     {t(lang, 'මුරපදය (Password)', 'Password')}
                   </label>
                   <input
@@ -180,20 +192,20 @@ export const LoginScreen: React.FC = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"
+                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#f9faf8] focus:bg-white focus:border-[#1d6336] outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                  className="w-full py-3.5 rounded-full bg-[#1d6336] hover:bg-[#154d29] text-white font-extrabold flex items-center justify-center gap-2 transition cursor-pointer shadow-md disabled:opacity-50"
                 >
                   {mode === 'signin' ? <LogIn className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
                   {submitting
                     ? t(lang, 'රැඳී සිටින්න...', 'Please wait...')
                     : mode === 'signin'
-                    ? t(lang, 'පද්ධතියට පිවිසෙන්න', 'Sign In to System')
+                    ? t(lang, 'පද්ධතියට පිවිසෙන්න', 'Sign In')
                     : t(lang, 'ගිණුම සාදන්න', 'Create Account')}
                 </button>
               </form>
@@ -202,91 +214,75 @@ export const LoginScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => loginDemo('owner')}
-                  className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+                  className="text-xs font-extrabold text-[#1d6336] hover:underline cursor-pointer"
                 >
                   {t(
                     lang,
-                    'ගිණුමක් සෑදීමට පෙර පද්ධතිය පරීක්ෂා කර බලන්න (Quick Demo Preview) →',
-                    'Preview system in Demo Mode before signing up →'
+                    'ආදර්ශ දත්ත සහිතව පෙරදසුනක් බලන්න (Quick Demo Preview) →',
+                    'Explore Quick Demo Preview →'
                   )}
                 </button>
               </div>
             </>
           ) : (
-            <div className="space-y-4">
-              <div className="text-center">
-                <h2 className="text-base font-bold text-slate-800">
-                  {t(lang, 'පිවිසෙන ආකාරය තෝරන්න', 'Choose How to Sign In')}
+            <div className="space-y-3.5">
+              <div className="text-center pb-1">
+                <h2 className="text-base font-extrabold text-slate-900">
+                  {t(lang, 'පිවිසෙන ආකාරය තෝරන්න', 'Choose Access Mode')}
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {t(
-                    lang,
-                    'හිමිකරු හෝ වත්ත බලාගන්නා ලෙස පද්ධතියට පිවිසෙන්න',
-                    'Access full owner controls or simplified mobile field entry'
-                  )}
-                </p>
               </div>
 
-              {/* Owner Card */}
               <button
                 type="button"
                 onClick={() => loginDemo('owner')}
-                className="w-full text-left p-4 rounded-2xl border-2 border-emerald-600 bg-emerald-50/60 hover:bg-emerald-50 transition flex items-start gap-4 cursor-pointer group"
+                className="w-full text-left p-4 rounded-[22px] bg-[#eef8dc] hover:bg-[#e3f4c5] border border-[#c4f06b] transition flex items-center gap-3.5 cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                <div className="w-12 h-12 rounded-full bg-[#1d6336] text-[#c4f06b] flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
-                <div>
-                  <div className="font-extrabold text-slate-900 text-base">
+                <div className="min-w-0">
+                  <div className="font-extrabold text-[#11381e] text-sm sm:text-base">
                     {t(lang, 'වතු හිමිකරු (Estate Owner)', 'Estate Owner')}
                   </div>
-                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  <p className="text-xs text-[#265836] mt-0.5 leading-snug">
                     {t(
                       lang,
-                      'සම්පූර්ණ වාර්තා, ලොරි බෝලේ ගණනය, මාස අවසාන වැටුප් ගෙවීම්, ශුද්ධ ලාභය සහ සැකසුම්.',
-                      'Full visual analytics, lorry payout settlements, payroll, net profit & settings.'
+                      'සම්පූර්ණ ප්‍රස්තාර, ලොරි බෝලේ, වැටුප් සහ ශුද්ධ ලාභය',
+                      'Full analytics, lorry payouts, payroll & net profit'
                     )}
                   </p>
                 </div>
               </button>
 
-              {/* Supervisor Card */}
               <button
                 type="button"
                 onClick={() => loginDemo('supervisor')}
-                className="w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-sky-500 hover:bg-sky-50/40 transition flex items-start gap-4 cursor-pointer group"
+                className="w-full text-left p-4 rounded-[22px] bg-[#f4f6f3] hover:bg-slate-100 border border-slate-200 transition flex items-center gap-3.5 cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                <div className="w-12 h-12 rounded-full bg-sky-600 text-white flex items-center justify-center shrink-0">
                   <Smartphone className="w-6 h-6" />
                 </div>
-                <div>
-                  <div className="font-extrabold text-slate-900 text-base">
-                    {t(lang, 'වත්ත බලාගන්නා / පාලක (Supervisor)', 'Estate Supervisor (Mobile View)')}
+                <div className="min-w-0">
+                  <div className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    {t(lang, 'වත්ත බලාගන්නා (Supervisor)', 'Estate Supervisor')}
                   </div>
-                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  <p className="text-xs text-slate-600 mt-0.5 leading-snug">
                     {t(
                       lang,
-                      'ෆෝන් එකෙන් පහසුවෙන් දෛනික කිරි, පැමිණි සේවකයන්, වැසි දින, අත්තිකාරම් සහ වියදම් සටහන් කිරීමට.',
-                      'Simplified phone entry for daily latex, attendance, rainy days, advances & expenses.'
+                      'දෛනික කිරි, පැමිණීම, වැසි දින සහ වියදම් සටහන් කිරීමට',
+                      'Quick mobile entry for daily latex, rain & advances'
                     )}
                   </p>
                 </div>
               </button>
 
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-500">
-                <Database className="w-3.5 h-3.5 text-emerald-600" />
-                <span>
-                  {t(
-                    lang,
-                    'සැකසුම් (Settings) තුළින් ඕනෑම විටක Supabase Cloud සම්බන්ධ කළ හැක',
-                    'Connect Supabase Cloud anytime from Settings'
-                  )}
-                </span>
+              <div className="pt-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+                <Database className="w-3.5 h-3.5 text-[#1d6336]" />
+                <span>{t(lang, 'Supabase Cloud සැකසුම් තුළින් සම්බන්ධ කළ හැක', 'Supabase ready')}</span>
               </div>
             </div>
           )}
         </div>
-      </div>
       </div>
     </div>
   );

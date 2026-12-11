@@ -67,130 +67,178 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-4 sm:space-y-5 max-w-4xl">
       <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-          {t(lang, 'පද්ධති සැකසුම් සහ Supabase Database', 'Estate Settings & Supabase Cloud')}
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+          {t(lang, 'සැකසුම් (Settings)', 'Settings & Cloud')}
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
           {t(
             lang,
-            'වත්තේ මූලික අගයන් (රු. 1,500 වැටුප, බෝලේ 150 → 0.4, ටැංකි ධාරිතාව) සහ Database සම්බන්ධතාවය',
-            'Configure default rates, Bole defaults, tank capacity, and Supabase backend connection'
+            'වත්තේ මූලික අගයන්, Mobile App Icon සහ Supabase Cloud සම්බන්ධතාවය',
+            'Configure default rates, mobile app options, and Supabase Cloud'
           )}
         </p>
+      </div>
+
+      {/* App Identity & Mobile App Guide Card */}
+      <div className="bg-gradient-to-br from-[#d6f594] via-[#c7ef74] to-[#b8e85d] rounded-[26px] p-4 sm:p-5 text-[#11381e] space-y-3 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/app-logo.png"
+            alt="App Icon"
+            className="w-14 h-14 rounded-[18px] object-cover ring-2 ring-white shadow-md shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold uppercase tracking-wide opacity-75">
+              Mobile App Ready (iOS & Android)
+            </div>
+            <div className="text-base sm:text-lg font-extrabold truncate">
+              {db.settings.estateName}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div className="p-3 rounded-2xl bg-white/75 backdrop-blur-xs">
+            <div className="font-extrabold text-[#123d22]">iPhone (Safari)</div>
+            <p className="text-[11px] text-[#1c542e] mt-0.5 leading-snug">
+              {t(
+                lang,
+                'Safari හි යට Share [↑] → "Add to Home Screen" ඔබා Fullscreen App එකක් ලෙස භාවිතා කරන්න.',
+                'Tap Share [↑] → "Add to Home Screen" in Safari for fullscreen iOS app.'
+              )}
+            </p>
+          </div>
+          <div className="p-3 rounded-2xl bg-white/75 backdrop-blur-xs">
+            <div className="font-extrabold text-[#123d22]">Android (Chrome / APK)</div>
+            <p className="text-[11px] text-[#1c542e] mt-0.5 leading-snug">
+              {t(
+                lang,
+                'Chrome හි "Install App" ඔබන්න, නැතහොත් GitHub Actions / Android Studio මගින් APK ලබාගන්න.',
+                'Tap "Install App" in Chrome, or build the native APK from android/.'
+              )}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Estate Defaults Form */}
       <form
         onSubmit={handleSaveEstateSettings}
-        className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5"
+        className="bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] p-4 sm:p-6 space-y-4"
       >
-        <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-          <Settings className="w-5 h-5 text-emerald-700" />
-          <h2 className="font-extrabold text-base text-slate-900">
-            {t(lang, 'වත්තේ මූලික තොරතුරු සහ සම්මත මිල ගණන්', 'Estate Defaults & Standard Rates')}
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <div className="w-8 h-8 rounded-full bg-[#eef8dc] text-[#1e6637] flex items-center justify-center">
+            <Settings className="w-4 h-4" />
+          </div>
+          <h2 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+            {t(lang, 'වත්තේ මූලික තොරතුරු සහ මිල ගණන්', 'Estate Defaults & Standard Rates')}
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-600 mb-1">
               {t(lang, 'රබර් වත්තේ නම', 'Estate Name')}
             </label>
             <input
               type="text"
               value={estateName}
               onChange={(e) => setEstateName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold"
+              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-bold"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {t(lang, 'කිරි ලබාගන්නා ප්‍රධාන ආයතනය', 'Default Latex Buyer Company')}
+            <label className="block text-xs font-bold text-slate-600 mb-1">
+              {t(lang, 'කිරි ලබාගන්නා ආයතනය', 'Default Buyer Company')}
             </label>
             <input
               type="text"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {t(lang, 'සම්මත දෛනික සේවක වැටුප (රු.)', 'Default Daily Worker Wage (Rs.)')}
-            </label>
-            <input
-              type="number"
-              value={defaultDailyWage}
-              onChange={(e) => setDefaultDailyWage(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-extrabold"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {t(lang, 'කිරි ටැංකියේ උපරිම ධාරිතාව (Liters)', 'Latex Tank Capacity (Liters)')}
-            </label>
-            <input
-              type="number"
-              value={tankCapacity}
-              onChange={(e) => setTankCapacity(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-extrabold"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {t(lang, 'සම්මත බෝලේ අගය (Default Bole)', 'Default Bole Reading')}
-            </label>
-            <input
-              type="number"
-              value={defaultBole}
-              onChange={(e) => setDefaultBole(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                {t(lang, 'සම්මත Factor අගය', 'Default Factor')}
+              <label className="block text-xs font-bold text-slate-600 mb-1">
+                {t(lang, 'දෛනික වැටුප (රු.)', 'Daily Wage (Rs.)')}
               </label>
               <input
                 type="number"
-                step="0.01"
-                value={defaultFactor}
-                onChange={(e) => setDefaultFactor(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                inputMode="numeric"
+                value={defaultDailyWage}
+                onChange={(e) => setDefaultDailyWage(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-extrabold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">
+                {t(lang, 'ටැංකි ධාරිතාව (L)', 'Tank Cap (L)')}
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={tankCapacity}
+                onChange={(e) => setTankCapacity(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-extrabold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">
+                {t(lang, 'බෝලේ', 'Bole')}
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={defaultBole}
+                onChange={(e) => setDefaultBole(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-extrabold"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                {t(lang, '1kg අනුමාන මිල (රු.)', 'Est. Price/kg (Rs.)')}
+              <label className="block text-xs font-bold text-slate-600 mb-1">Factor</label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                value={defaultFactor}
+                onChange={(e) => setDefaultFactor(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-extrabold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">
+                {t(lang, '1kg මිල', 'Rs./kg')}
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 value={defaultRate}
                 onChange={(e) => setDefaultRate(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-extrabold"
               />
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pt-1">
           <button
             type="submit"
-            className="px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm flex items-center gap-2 cursor-pointer"
+            className="px-6 py-3 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-sm"
           >
             <Save className="w-4 h-4" />
-            {t(lang, 'සැකසුම් සුරකින්න', 'Save Settings')}
+            <span>{t(lang, 'සැකසුම් සුරකින්න', 'Save Settings')}</span>
           </button>
           {savedToast && (
-            <span className="text-sm font-bold text-emerald-700 inline-flex items-center gap-1">
+            <span className="text-xs font-extrabold text-[#1e6637] inline-flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" />
               {t(lang, 'සුරකින ලදී!', 'Saved!')}
             </span>
@@ -198,39 +246,33 @@ export const SettingsPage: React.FC = () => {
         </div>
       </form>
 
-      {/* Supabase Cloud Connection Box */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+      {/* Supabase Cloud Connection */}
+      <div className="bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] p-4 sm:p-6 space-y-3.5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2.5">
-            <Database className="w-5 h-5 text-emerald-700" />
-            <h2 className="font-extrabold text-base text-slate-900">
-              Supabase Cloud Database & Multi-User Login
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-[#eef8dc] text-[#1e6637] flex items-center justify-center">
+              <Database className="w-4 h-4" />
+            </div>
+            <h2 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+              Supabase Cloud Database
             </h2>
           </div>
           <span
-            className={`px-3 py-1 rounded-full text-xs font-extrabold ${
+            className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
               isCloudConnected
-                ? 'bg-emerald-100 text-emerald-800'
-                : 'bg-amber-100 text-amber-800'
+                ? 'bg-[#e8f8ed] text-[#1a7a3a]'
+                : 'bg-amber-50 text-amber-700'
             }`}
           >
             {isCloudConnected
               ? t(lang, 'Cloud සම්බන්ධිතයි', 'Connected')
-              : t(lang, 'Local / Demo මාදිලිය', 'Local Mode')}
+              : t(lang, 'Local මාදිලිය', 'Local')}
           </span>
         </div>
 
-        <p className="text-xs text-slate-600 leading-relaxed">
-          {t(
-            lang,
-            'ඔබේ Supabase ව්‍යාපෘතියේ SQL Editor තුළ ව්‍යාපෘතියේ ඇති supabase/schema.sql ගොනුව Run කර, පහතින් Project URL සහ Anon Key ලබා දෙන්න (හෝ .env ගොනුවට එක් කරන්න). එවිට ඔබටත් වතු පාලකවරයාටත් ෆෝන් දෙකකින් එකම දත්ත පද්ධතිය භාවිතා කළ හැක!',
-            'Run supabase/schema.sql in your Supabase SQL Editor, then paste your Project URL and Anon Key below (or in .env) to enable real-time multi-device sync and separate Owner/Supervisor logins.'
-          )}
-        </p>
-
         <form onSubmit={handleConnectSupabase} className="space-y-3">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-600 mb-1">
               Supabase Project URL
             </label>
             <input
@@ -238,103 +280,64 @@ export const SettingsPage: React.FC = () => {
               value={supaUrl}
               onChange={(e) => setSupaUrl(e.target.value)}
               placeholder="https://xyzcompany.supabase.co"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono"
+              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-xs sm:text-sm font-mono"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Supabase Anon Public Key
+            <label className="block text-xs font-bold text-slate-600 mb-1">
+              Supabase Publishable / Anon Key
             </label>
             <input
               type="password"
               value={supaKey}
               onChange={(e) => setSupaKey(e.target.value)}
-              placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono"
+              placeholder="sb_publishable_..."
+              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-xs sm:text-sm font-mono"
             />
           </div>
           <div className="flex flex-wrap gap-2 pt-1">
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[#1e6637] text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Cloud className="w-4 h-4" />
-              {t(lang, 'Supabase සම්බන්ධ කරන්න', 'Connect Supabase')}
+              <Cloud className="w-3.5 h-3.5" />
+              <span>{t(lang, 'Supabase සම්බන්ධ කරන්න', 'Connect Cloud')}</span>
             </button>
             {isCloudConnected && (
               <button
                 type="button"
                 onClick={handleDisconnectSupabase}
-                className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-700 font-bold text-xs sm:text-sm hover:bg-rose-50 cursor-pointer"
+                className="px-4 py-2.5 rounded-full border border-rose-200 text-rose-600 font-bold text-xs cursor-pointer"
               >
-                {t(lang, 'Local මාදිලියට මාරු වන්න', 'Disconnect Cloud')}
+                {t(lang, 'විසන්ධි කරන්න', 'Disconnect')}
               </button>
             )}
           </div>
         </form>
       </div>
 
-      {/* Mobile App Guide Card */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-3">
-        <h3 className="font-extrabold text-base text-slate-900">
-          {t(
-            lang,
-            '📱 Mobile App (Android APK & iPhone App)',
-            '📱 Mobile App (Android APK & iPhone App)'
-          )}
+      {/* Data Management */}
+      <div className="bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] p-4 sm:p-6 space-y-3">
+        <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+          {t(lang, 'දත්ත කළමනාකරණය (Reset / Start Fresh)', 'Data Management')}
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700">
-          <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1">
-            <div className="font-extrabold text-emerald-950">
-              Android (APK හෝ Chrome Install)
-            </div>
-            <p className="leading-relaxed">
-              {t(
-                lang,
-                'Android Chrome වලින් විවෘත කර ඉහළ "Install" බොත්තම හෝ Menu (⋮) → "Install app" ඔබන්න. නැතහොත් android/ ෆෝල්ඩරය Android Studio තුළ විවෘත කර APK ගොනුව ලබාගන්න.',
-                'Tap Install in Android Chrome (or Menu ⋮ → Install app), or build a signed APK from the android/ Capacitor folder in Android Studio.'
-              )}
-            </p>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-1">
-            <div className="font-extrabold text-sky-950">iPhone / iPad (iOS)</div>
-            <p className="leading-relaxed">
-              {t(
-                lang,
-                'Safari browser එකෙන් විවෘත කර යට ඇති Share [↑] බොත්තම ඔබා "Add to Home Screen" තෝරන්න. එවිට සාමාන්‍ය App එකක් ලෙස Fullscreen ක්‍රියා කරයි.',
-                'Open in Safari on iPhone, tap Share [↑] → "Add to Home Screen" for a fullscreen native-like iOS app (or build via Xcode from ios/).'
-              )}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Data Management (Cloud & Local) */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
-        <h3 className="font-extrabold text-base text-slate-900">
-          {t(lang, 'දත්ත කළමනාකරණය (Demo / Fresh Start)', 'Data Management')}
-        </h3>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2.5">
           {!isCloudConnected && (
             <button
               type="button"
               onClick={() => {
                 if (
                   window.confirm(
-                    t(
-                      lang,
-                      'ආදර්ශ දත්ත (Demo Data) නැවත මුල් තත්ත්වයට පත් කරන්නද?',
-                      'Restore initial demo sample data?'
-                    )
+                    t(lang, 'ආදර්ශ දත්ත යළි පිහිටුවන්නද?', 'Restore sample data?')
                   )
                 ) {
                   resetToDemoData();
                 }
               }}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-stone-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2.5 rounded-full bg-[#f4f6f3] text-slate-700 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4" />
-              {t(lang, 'ආදර්ශ දත්ත යළි පිහිටුවන්න (Reset Demo)', 'Restore Sample Data')}
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{t(lang, 'ආදර්ශ දත්ත යළි ගන්න', 'Restore Demo')}</span>
             </button>
           )}
 
@@ -345,22 +348,18 @@ export const SettingsPage: React.FC = () => {
                 window.confirm(
                   t(
                     lang,
-                    'සියලු ආදර්ශ දත්ත මකා ඔබේ සැබෑ වතු දත්ත ඇතුළත් කිරීමට අලුතින්ම ආරම්භ කරන්නද?',
-                    'Clear all sample records so you can start entering your real estate data from scratch?'
+                    'සියලු දත්ත මකා අලුතින්ම ආරම්භ කරන්නද?',
+                    'Clear all records and start fresh?'
                   )
                 )
               ) {
                 await clearAllDataFreshStart();
               }
             }}
-            className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Trash2 className="w-4 h-4" />
-            {t(
-              lang,
-              'ආදර්ශ දත්ත ඉවත් කර අලුතින්ම අරඹන්න (Start Fresh)',
-              'Clear Sample Data & Start Fresh'
-            )}
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>{t(lang, 'සියලු දත්ත මකා අලුතින්ම අරඹන්න', 'Clear Data & Start Fresh')}</span>
           </button>
         </div>
       </div>

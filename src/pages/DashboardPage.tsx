@@ -4,11 +4,11 @@ import {
   CloudRain,
   TrendingUp,
   Users,
-  ArrowRight,
-  PlusCircle,
+  Plus,
   Truck,
   Wallet,
   Sparkles,
+  Package,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -20,10 +20,7 @@ import {
   Tooltip,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
   Cell,
-  Legend,
 } from 'recharts';
 import { useEstate } from '../context/EstateContext';
 import { TankGaugeWidget } from '../components/TankGaugeWidget';
@@ -128,39 +125,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         day: String(d),
         liters: log?.status === 'tapped' ? log.totalLiters : 0,
         workers: log?.status === 'tapped' ? log.attendance.length : 0,
-        isRain: log?.status === 'rain' ? 1 : 0,
       });
     }
     return arr;
   }, [selectedMonth, db.dailyLogs, currentYM, todayISO]);
 
-  // Pie chart: Tapped vs Rain vs Holiday
-  const dayTypePieData = useMemo(() => {
-    return [
-      {
-        name: t(lang, 'කිරි කැපූ දින', 'Tapped Days'),
-        value: financials.tappedDays,
-        color: '#059669',
-      },
-      {
-        name: t(lang, 'වැසි දින', 'Rainy Days'),
-        value: financials.rainDays,
-        color: '#0284c7',
-      },
-      {
-        name: t(lang, 'නිවාඩු / වෙනත්', 'Rest Days'),
-        value: financials.noTappingDays,
-        color: '#f59e0b',
-      },
-    ].filter((d) => d.value > 0);
-  }, [financials, lang]);
-
-  // Worker days worked bar chart
+  // Worker days worked vertical bar chart (Reference Image 3 style)
   const workerBarData = useMemo(() => {
-    return payrollRows.map((r) => ({
+    return payrollRows.map((r, idx) => ({
       name: r.worker.name.split(' ')[0],
       days: r.daysWorked,
-      netPay: r.netPayable,
+      isTop: idx === 0 || r.daysWorked >= Math.max(...payrollRows.map((x) => x.daysWorked), 1),
     }));
   }, [payrollRows]);
 
@@ -168,161 +143,67 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const financeBarData = useMemo(() => {
     return [
       {
-        label: t(lang, 'කිරි ආදායම', 'Latex Income'),
+        label: t(lang, 'කිරි', 'Latex'),
         amount: financials.latexNetIncome,
-        fill: '#059669',
+        fill: '#1e6637',
       },
       {
-        label: t(lang, 'ඔට්ටපාලු', 'Scrap Sales'),
+        label: t(lang, 'ඔට්ටපාලු', 'Scrap'),
         amount: financials.scrapIncome,
-        fill: '#d97706',
+        fill: '#84cc16',
       },
       {
-        label: t(lang, 'සේවක වැටුප්', 'Worker Wages'),
+        label: t(lang, 'වැටුප්', 'Wages'),
         amount: financials.totalLaborCost,
-        fill: '#2563eb',
+        fill: '#f59e0b',
       },
       {
-        label: t(lang, 'වෙනත් වියදම්', 'Other Costs'),
+        label: t(lang, 'වියදම්', 'Costs'),
         amount: financials.otherExpensesTotal,
-        fill: '#e11d48',
+        fill: '#ef4444',
       },
     ];
   }, [financials, lang]);
 
-  // If viewing current month and lorry hasn't come yet, calculate projected profit including tank value
   const projectedWithTankProfit =
     selectedMonth === currentYM && tank.currentLiters > 0
       ? financials.netProfit + tank.estimatedGrossValue
       : null;
 
+  const totalRecordedDays =
+    financials.tappedDays + financials.rainDays + financials.noTappingDays;
+  const tappedPct =
+    totalRecordedDays > 0 ? Math.round((financials.tappedDays / totalRecordedDays) * 100) : 0;
+
   return (
-    <div className="space-y-6">
-      {/* Today's Action Status Banner */}
-      <div
-        className={`rounded-3xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-          todayLog
-            ? 'bg-emerald-50/90 border-emerald-200'
-            : 'bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border-amber-300'
-        }`}
-      >
-        <div className="flex items-start sm:items-center gap-3.5">
-          <div
-            className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-              todayLog ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
-            }`}
-          >
-            {todayLog?.status === 'rain' ? (
-              <CloudRain className="w-6 h-6" />
-            ) : (
-              <Droplets className="w-6 h-6" />
-            )}
-          </div>
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              {t(lang, 'අද දිනයේ තත්ත්වය', 'Today’s Status')} — {formatDateFriendly(todayISO, lang)}
-            </div>
-            {todayLog ? (
-              <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">
-                {todayLog.status === 'tapped'
-                  ? t(
-                      lang,
-                      `✓ අද කිරි ලීටර් ${todayLog.totalLiters} L ක් කැපුවා (සේවකයින් ${todayLog.attendance.length} දෙනයි)`,
-                      `✓ Today recorded: ${todayLog.totalLiters} L (${todayLog.attendance.length} workers)`
-                    )
-                  : todayLog.status === 'rain'
-                  ? t(
-                      lang,
-                      '🌧️ අද වැසි දිනයක් ලෙස සටහන් කර ඇත (කිරි කැපුවේ නැත)',
-                      '🌧️ Marked as Rainy Day (No tapping)'
-                    )
-                  : t(lang, '☀️ අද නිවාඩු දිනයක් ලෙස සටහන් කර ඇත', '☀️ Marked as Rest/Holiday')}
-              </div>
-            ) : (
-              <div className="text-sm sm:text-base font-extrabold text-amber-950 mt-0.5">
-                {t(
-                  lang,
-                  'අද දවසේ කිරි කැපූ දත්ත හෝ වැසි තත්ත්වය තවම ඇතුළත් කර නැත!',
-                  'Today’s latex & worker attendance has not been entered yet!'
-                )}
-              </div>
-            )}
-          </div>
+    <div className="space-y-4 sm:space-y-5">
+      {/* Top Header Row: Title + Primary Forest-Green Pill CTA (Reference Image 2 Pattern) */}
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+            {t(lang, 'ප්‍රධාන පුවරුව', 'Dashboard')}
+          </h1>
+          <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
+            {formatDateFriendly(todayISO, lang)} •{' '}
+            {todayLog
+              ? todayLog.status === 'tapped'
+                ? t(lang, `අද ${todayLog.totalLiters} L සටහන් කර ඇත`, `Today: ${todayLog.totalLiters} L`)
+                : t(lang, 'අද සටහන් කර ඇත', 'Today logged')
+              : t(lang, 'අද දත්ත තවම ඇතුළත් කර නැත', 'Today not logged yet')}
+          </p>
         </div>
 
         <button
           type="button"
           onClick={() => onNavigate('daily')}
-          className={`self-start sm:self-auto px-4 py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 transition cursor-pointer shrink-0 ${
-            todayLog
-              ? 'bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
-              : 'bg-emerald-700 text-white hover:bg-emerald-800 shadow-sm'
-          }`}
+          className="px-4 py-2.5 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
         >
-          <PlusCircle className="w-4 h-4" />
-          {todayLog
-            ? t(lang, 'අද සටහන බලන්න / වෙනස් කරන්න', 'View / Edit Today')
-            : t(lang, 'අද කිරි දත්ත ඇතුළත් කරන්න', 'Enter Today’s Latex')}
-          <ArrowRight className="w-4 h-4" />
+          <Plus className="w-4 h-4" />
+          <span>{t(lang, 'අද කිරි දමන්න', 'Add Daily Latex')}</span>
         </button>
       </div>
 
-      {/* Quick Action Shortcuts */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate('daily')}
-          className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 flex items-center gap-3 text-left transition cursor-pointer shadow-2xs"
-        >
-          <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-            <Droplets className="w-5 h-5" />
-          </div>
-          <div className="font-extrabold text-xs sm:text-sm text-slate-800">
-            {t(lang, 'දෛනික කිරි දමන්න', 'Add Daily Latex')}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('lorry')}
-          className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 flex items-center gap-3 text-left transition cursor-pointer shadow-2xs"
-        >
-          <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center shrink-0">
-            <Truck className="w-5 h-5" />
-          </div>
-          <div className="font-extrabold text-xs sm:text-sm text-slate-800">
-            {t(lang, 'ලොරි බෝලේ ගණනය', 'Lorry & Bole')}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('workers')}
-          className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 flex items-center gap-3 text-left transition cursor-pointer shadow-2xs"
-        >
-          <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
-          </div>
-          <div className="font-extrabold text-xs sm:text-sm text-slate-800">
-            {t(lang, 'වැටුප් / අත්තිකාරම්', 'Pay & Advances')}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('scrap_expenses')}
-          className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 flex items-center gap-3 text-left transition cursor-pointer shadow-2xs"
-        >
-          <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-            <Wallet className="w-5 h-5" />
-          </div>
-          <div className="font-extrabold text-xs sm:text-sm text-slate-800">
-            {t(lang, 'ඔට්ටපාලු / වියදම්', 'Scrap & Expenses')}
-          </div>
-        </button>
-      </div>
-
-      {/* Live Latex Storage Tank Widget */}
+      {/* Hero Lime Tank Card with Circular Progress Ring (Reference Image 3 Pattern) */}
       <TankGaugeWidget
         lang={lang}
         tank={tank}
@@ -331,40 +212,30 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         onOpenLorry={isOwner ? () => onNavigate('lorry') : undefined}
       />
 
-      {/* Month Filter Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-        <div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
-            {t(
-              lang,
-              `${formatYearMonthLabel(selectedMonth, lang)} - මාසික සාරාංශය සහ ප්‍රස්තාර`,
-              `${formatYearMonthLabel(selectedMonth, lang)} - Monthly Analytics`
-            )}
-          </h2>
-          <p className="text-xs text-slate-500">
-            {t(
-              lang,
-              'පසුගිය මාසයේ සම්පූර්ණ වාර්තාව බැලීමට මාසය මාරු කරන්න (උදා: 2026 නොවැම්බර්)',
-              'Switch months anytime to compare complete monthly lorry payouts and worker wages'
-            )}
-          </p>
-        </div>
+      {/* Month Filter Bar */}
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <span className="text-sm sm:text-base font-extrabold text-[#123d22]">
+          {formatYearMonthLabel(selectedMonth, lang)}
+        </span>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {availableMonths.includes('2026-11') && selectedMonth !== '2026-11' && (
-            <button
-              type="button"
-              onClick={() => setSelectedMonth('2026-11')}
-              className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer hover:bg-emerald-100"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {t(lang, 'නොවැම්බර් සම්පූර්ණ මාසය බලන්න', 'View Full Nov 2026')}
-            </button>
-          )}
+        <div className="flex items-center gap-1.5">
+          {availableMonths.includes('2026-11') &&
+            selectedMonth !== '2026-11' &&
+            db.dailyLogs.some((l) => l.logDate.startsWith('2026-11')) && (
+              <button
+                type="button"
+                onClick={() => setSelectedMonth('2026-11')}
+                className="px-2.5 py-1.5 rounded-full bg-[#e8f6cf] text-[#174d29] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>{t(lang, 'නොවැම්බර්', 'Nov')}</span>
+              </button>
+            )}
+
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-4 py-2 rounded-xl border-2 border-emerald-600 bg-white font-extrabold text-sm text-emerald-950 outline-none cursor-pointer"
+            className="px-3 py-1.5 rounded-full border border-slate-200 bg-white font-extrabold text-xs text-[#123d22] shadow-2xs outline-none cursor-pointer"
           >
             {availableMonths.map((ym) => (
               <option key={ym} value={ym}>
@@ -375,225 +246,328 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* 4 Monthly KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>{t(lang, 'මාසයේ මුළු කිරි එකතුව', 'Total Latex Tapped')}</span>
-            <Droplets className="w-4 h-4 text-emerald-600" />
+      {/* 2x2 Crisp Mobile KPI Grid (Reference Image 2 Exact Card Anatomy) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* KPI 1: Total Latex */}
+        <div
+          onClick={() => onNavigate('daily')}
+          className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 cursor-pointer hover:border-emerald-200 transition min-w-0"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-xs font-bold text-slate-500 leading-snug">
+              {t(lang, 'මුළු කිරි එකතුව', 'Total Latex')}
+            </span>
+            <div className="w-8 h-8 rounded-full bg-[#fff3dc] ring-4 ring-[#fffaf0] text-amber-600 flex items-center justify-center shrink-0">
+              <Droplets className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight mt-2 truncate">
             {financials.totalTappedLiters.toLocaleString()} L
           </div>
-          <div className="text-xs text-emerald-700 font-semibold mt-1">
-            {t(lang, 'කිරි කැපූ දින:', 'Tapped days:')} {financials.tappedDays} •{' '}
-            {t(lang, 'දිනකට:', 'Avg:')} {financials.avgLitersPerTappedDay} L
+          <div className="mt-2">
+            <span className="inline-block px-2 py-0.5 rounded-full bg-[#e8f8ed] text-[#1a7a3a] text-[10px] sm:text-[11px] font-extrabold truncate max-w-full">
+              {t(lang, `දින ${financials.tappedDays} • ${financials.avgLitersPerTappedDay}L/දින`, `${financials.tappedDays}d • ${financials.avgLitersPerTappedDay}L/d`)}
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>{t(lang, 'වැසි දින සහ කාලගුණය', 'Rainy & Non-Tapping Days')}</span>
-            <CloudRain className="w-4 h-4 text-sky-600" />
+        {/* KPI 2: Rainy Days */}
+        <div
+          onClick={() => onNavigate('daily')}
+          className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 cursor-pointer hover:border-sky-200 transition min-w-0"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-xs font-bold text-slate-500 leading-snug">
+              {t(lang, 'වැසි දින ගණන', 'Rainy Days')}
+            </span>
+            <div className="w-8 h-8 rounded-full bg-[#e6f4ff] ring-4 ring-[#f4faff] text-sky-600 flex items-center justify-center shrink-0">
+              <CloudRain className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-extrabold text-sky-900 mt-1.5">
-            {financials.rainDays} {t(lang, 'දිනක් (වැසි)', 'Rainy Days')}
+          <div className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight mt-2 truncate">
+            {financials.rainDays} {t(lang, 'දිනක්', 'Days')}
           </div>
-          <div className="text-xs text-slate-500 font-medium mt-1">
-            {t(lang, 'නිවාඩු දින:', 'Rest/Holidays:')} {financials.noTappingDays}
+          <div className="mt-2">
+            <span className="inline-block px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] sm:text-[11px] font-extrabold truncate max-w-full">
+              {t(lang, `නිවාඩු: ${financials.noTappingDays} • කැපූ: ${tappedPct}%`, `Rest: ${financials.noTappingDays} • Tap: ${tappedPct}%`)}
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>{t(lang, 'සේවක වැටුප් වියදම', 'Accrued Worker Wages')}</span>
-            <Users className="w-4 h-4 text-blue-600" />
+        {/* KPI 3: Worker Wages */}
+        <div
+          onClick={() => onNavigate('workers')}
+          className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 cursor-pointer hover:border-violet-200 transition min-w-0"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-xs font-bold text-slate-500 leading-snug">
+              {t(lang, 'සේවක වැටුප්', 'Worker Wages')}
+            </span>
+            <div className="w-8 h-8 rounded-full bg-[#efeaff] ring-4 ring-[#f8f6ff] text-violet-600 flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#123d22] tracking-tight mt-2 truncate">
             {formatRs(financials.totalLaborCost)}
           </div>
-          <div className="text-xs text-amber-700 font-semibold mt-1">
-            {t(lang, 'දුන් අත්තිකාරම්:', 'Advances paid:')}{' '}
-            {formatRs(financials.workerAdvancesGiven)}
+          <div className="mt-2">
+            <span className="inline-block px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] sm:text-[11px] font-extrabold truncate max-w-full">
+              {t(lang, `අත්තිකාරම්: ${formatRs(financials.workerAdvancesGiven)}`, `Adv: ${formatRs(financials.workerAdvancesGiven)}`)}
+            </span>
           </div>
         </div>
 
+        {/* KPI 4: Net Profit (Owner) or Scrap Stock (Supervisor) */}
         {isOwner ? (
           <div
-            className={`rounded-2xl p-4 shadow-2xs border ${
-              financials.netProfit >= 0
-                ? 'bg-emerald-900 text-white border-emerald-800'
-                : 'bg-white text-slate-900 border-slate-200'
-            }`}
+            onClick={() => onNavigate('lorry')}
+            className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 cursor-pointer hover:border-emerald-200 transition min-w-0"
           >
-            <div className="flex items-center justify-between text-xs font-semibold opacity-85">
-              <span>{t(lang, 'මාසයේ ශුද්ධ ලාභය (Net Profit)', 'Monthly Net Profit')}</span>
-              <TrendingUp className="w-4 h-4" />
+            <div className="flex items-start justify-between gap-1.5">
+              <span className="text-xs font-bold text-slate-500 leading-snug">
+                {t(lang, 'ශුද්ධ ලාභය', 'Net Profit')}
+              </span>
+              <div className="w-8 h-8 rounded-full bg-[#e6f7ec] ring-4 ring-[#f2fbf5] text-[#1e6637] flex items-center justify-center shrink-0">
+                <TrendingUp className="w-4 h-4" />
+              </div>
             </div>
-            <div className="text-2xl font-extrabold mt-1.5">
+            <div
+              className={`text-lg sm:text-2xl font-extrabold tracking-tight mt-2 truncate ${
+                financials.netProfit >= 0 ? 'text-[#123d22]' : 'text-rose-600'
+              }`}
+            >
               {formatRs(financials.netProfit)}
             </div>
-            {projectedWithTankProfit !== null ? (
-              <div className="text-[11px] text-emerald-700 font-bold mt-1">
-                {t(lang, 'ටැංකියේ කිරි සමඟ අනුමාන ලාභය:', 'Est. incl. tank latex:')}{' '}
-                {formatRs(projectedWithTankProfit)}
-              </div>
-            ) : (
-              <div className="text-xs opacity-85 mt-1">
-                {t(lang, 'මුළු ආදායම:', 'Revenue:')} {formatRs(financials.totalIncome)}
-              </div>
-            )}
+            <div className="mt-2">
+              {projectedWithTankProfit !== null ? (
+                <span className="inline-block px-2 py-0.5 rounded-full bg-[#eef8dc] text-[#17522a] text-[10px] sm:text-[11px] font-extrabold truncate max-w-full">
+                  {t(lang, `ටැංකිය සමඟ: ${formatRs(projectedWithTankProfit)}`, `Est: ${formatRs(projectedWithTankProfit)}`)}
+                </span>
+              ) : (
+                <span className="inline-block px-2 py-0.5 rounded-full bg-[#e8f8ed] text-[#1a7a3a] text-[10px] sm:text-[11px] font-extrabold truncate max-w-full">
+                  {t(lang, `ආදායම: ${formatRs(financials.totalIncome)}`, `Rev: ${formatRs(financials.totalIncome)}`)}
+                </span>
+              )}
+            </div>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-            <div className="text-xs font-bold text-slate-500">
-              {t(lang, 'මස තුළ ඔට්ටපාලු එකතුව', 'Scrap Collected This Month')}
+          <div
+            onClick={() => onNavigate('scrap_expenses')}
+            className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 cursor-pointer min-w-0"
+          >
+            <div className="flex items-start justify-between gap-1.5">
+              <span className="text-xs font-bold text-slate-500 leading-snug">
+                {t(lang, 'ඔට්ටපාලු එකතුව', 'Scrap Rubber')}
+              </span>
+              <div className="w-8 h-8 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <Package className="w-4 h-4" />
+              </div>
             </div>
-            <div className="text-2xl font-extrabold text-amber-900 mt-1.5">
+            <div className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight mt-2">
               {financials.scrapCollectedKg} kg
             </div>
-            <div className="text-xs text-slate-500 mt-1">
-              {t(lang, 'වෙනත් වියදම්:', 'Expenses:')} {formatRs(financials.otherExpensesTotal)}
+            <div className="mt-2">
+              <span className="inline-block px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-extrabold truncate max-w-full">
+                {t(lang, `වියදම්: ${formatRs(financials.otherExpensesTotal)}`, `Costs: ${formatRs(financials.otherExpensesTotal)}`)}
+              </span>
             </div>
           </div>
         )}
       </div>
 
-      {/* Charts Row 1: Daily Latex Trend + Weather Pie */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 shadow-sm p-5">
-          <h3 className="font-extrabold text-base text-slate-900">
-            {t(lang, 'දෛනික කිරි ලීටර් ප්‍රමාණය (දිනය අනුව)', 'Daily Latex Yield Trend (Liters)')}
+      {/* Quick Action Pill Strip */}
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('lorry')}
+          className="py-2.5 px-3 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-center gap-1.5 text-xs font-extrabold text-[#123d22] hover:bg-[#eef8dc] transition cursor-pointer"
+        >
+          <Truck className="w-4 h-4 text-[#1e6637] shrink-0" />
+          <span className="truncate">{t(lang, 'ලොරි බෝලේ', 'Lorry Bole')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('workers')}
+          className="py-2.5 px-3 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-center gap-1.5 text-xs font-extrabold text-[#123d22] hover:bg-[#eef8dc] transition cursor-pointer"
+        >
+          <Users className="w-4 h-4 text-[#1e6637] shrink-0" />
+          <span className="truncate">{t(lang, 'පඩි පත්‍රිකා', 'Payslips')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('scrap_expenses')}
+          className="py-2.5 px-3 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-center gap-1.5 text-xs font-extrabold text-[#123d22] hover:bg-[#eef8dc] transition cursor-pointer"
+        >
+          <Wallet className="w-4 h-4 text-[#1e6637] shrink-0" />
+          <span className="truncate">{t(lang, 'ඔට්ටපාලු/වියදම්', 'Scrap/Costs')}</span>
+        </button>
+      </div>
+
+      {/* Analytics Card 1: Daily Latex Trend (Reference Image 2 Shipment Analytics Style) */}
+      <div className="bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+            {t(lang, 'දෛනික කිරි අස්වැන්න (Liters)', 'Daily Latex Analytics')}
           </h3>
-          <p className="text-xs text-slate-500 mb-4">
-            {t(
-              lang,
-              'එක් එක් දිනයේ කැපූ කිරි ලීටර් ගණන (0 L දින = වැසි හෝ නිවාඩු දින)',
-              'Daily liters collected across the month (0 L indicates rainy or rest days)'
-            )}
-          </p>
-          <div className="h-64 w-full">
+          <div className="flex items-center gap-2 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1 text-[#1e6637] bg-[#e8f8ed] px-2.5 py-0.5 rounded-full">
+              ● {t(lang, `කැපූ දින ${financials.tappedDays}`, `${financials.tappedDays} Tapped`)}
+            </span>
+            <span className="inline-flex items-center gap-1 text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full">
+              ● {t(lang, `වැසි ${financials.rainDays}`, `${financials.rainDays} Rain`)}
+            </span>
+          </div>
+        </div>
+
+        <div className="h-52 sm:h-60 w-full mt-2">
+          {dailyTrendData.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-xs text-slate-400">
+              {t(lang, 'මෙම මාසයේ තවම දත්ත නොමැත', 'No daily records yet for this month')}
+            </div>
+          ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={dailyTrendData}>
+              <AreaChart data={dailyTrendData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="latexGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#059669" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                  <linearGradient id="limeAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#84cc16" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#84cc16" stopOpacity={0.03} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2ee" />
+                <XAxis
+                  dataKey="day"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: '16px',
+                    border: '1px solid #e2e8f0',
+                    fontSize: '12px',
+                  }}
+                />
                 <Area
                   type="monotone"
                   dataKey="liters"
                   name={t(lang, 'කිරි ලීටර් (L)', 'Latex (L)')}
-                  stroke="#059669"
+                  stroke="#1e6637"
                   strokeWidth={2.5}
-                  fill="url(#latexGrad)"
+                  fill="url(#limeAreaGrad)"
+                  dot={{ r: 3, fill: '#84cc16', stroke: '#1e6637', strokeWidth: 1.5 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
-          </div>
+          )}
         </div>
+      </div>
 
-        <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200 shadow-sm p-5">
-          <h3 className="font-extrabold text-base text-slate-900">
-            {t(lang, 'කිරි කැපූ දින සහ වැසි දින', 'Tapping vs. Rainy Days')}
-          </h3>
-          <p className="text-xs text-slate-500 mb-2">
-            {t(lang, 'මාසයේ දින බෙදී ගිය ආකාරය', 'Breakdown of recorded days in month')}
-          </p>
-          <div className="h-64 w-full">
-            {dayTypePieData.length === 0 ? (
+      {/* Analytics Row 2: Worker Attendance Vertical Lime Bars (Image 3 Statistic Style) + Income/Cost Bars */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div
+          className={`${
+            isOwner ? 'lg:col-span-6' : 'lg:col-span-12'
+          } bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100`}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+                {t(lang, 'සේවකයින් වැඩ කළ දින', 'Worker Attendance Days')}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                {t(lang, 'මස තුළ එක් එක් අය පැමිණි දින ගණන', 'Days worked per tapper')}
+              </p>
+            </div>
+          </div>
+
+          <div className="h-52 w-full">
+            {workerBarData.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                {t(lang, 'දත්ත නොමැත', 'No days recorded')}
+                {t(lang, 'තවම සේවකයින් එක් කර නැත', 'No workers added yet')}
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={dayTypePieData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={48}
-                    outerRadius={78}
-                    paddingAngle={4}
+                <BarChart data={workerBarData} margin={{ top: 8, right: 6, left: -24, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2ee" />
+                  <XAxis
+                    dataKey="name"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#334155', fontWeight: 700 }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '16px',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar
+                    dataKey="days"
+                    name={t(lang, 'වැඩ කළ දින', 'Days')}
+                    radius={[10, 10, 10, 10]}
+                    barSize={26}
                   >
-                    {dayTypePieData.map((entry, i) => (
-                      <Cell key={i} fill={entry.color} />
+                    {workerBarData.map((entry, idx) => (
+                      <Cell key={idx} fill={entry.isTop ? '#84cc16' : '#c9efb2'} />
                     ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
+                  </Bar>
+                </BarChart>
               </ResponsiveContainer>
             )}
           </div>
         </div>
-      </div>
-
-      {/* Charts Row 2: Worker Attendance Leaderboard + Owner Income/Expense Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div
-          className={`${
-            isOwner ? 'lg:col-span-6' : 'lg:col-span-12'
-          } bg-white rounded-3xl border border-slate-200 shadow-sm p-5`}
-        >
-          <h3 className="font-extrabold text-base text-slate-900">
-            {t(lang, 'එක් එක් සේවකයා වැඩ කළ දින ගණන', 'Days Worked per Worker')}
-          </h3>
-          <p className="text-xs text-slate-500 mb-4">
-            {t(
-              lang,
-              'මාසය තුළ එක් එක් කිරි කපන්නා පැමිණි දින සංඛ්‍යාව',
-              'Total attendance days per tapper in the selected month'
-            )}
-          </p>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={workerBarData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis dataKey="name" type="category" width={85} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar
-                  dataKey="days"
-                  name={t(lang, 'වැඩ කළ දින', 'Days Worked')}
-                  fill="#0d9488"
-                  radius={[0, 8, 8, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
 
         {isOwner && (
-          <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 shadow-sm p-5">
-            <h3 className="font-extrabold text-base text-slate-900">
-              {t(lang, 'ආදායම් සහ වියදම් සංසන්දනය (රු.)', 'Monthly Income vs. Costs (Rs.)')}
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              {t(
-                lang,
-                'කිරි ලොරි ආදායම, ඔට්ටපාලු, සේවක වැටුප් සහ වතු නඩත්තු වියදම්',
-                'Latex payouts, scrap sales, worker wages, and estate maintenance expenses'
-              )}
-            </p>
-            <div className="h-64 w-full">
+          <div className="lg:col-span-6 bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
+            <div className="mb-3">
+              <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+                {t(lang, 'ආදායම් සහ වියදම් (රු.)', 'Revenue vs. Expenses')}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                {t(lang, 'කිරි, ඔට්ටපාලු, වැටුප් සහ නඩත්තු වියදම්', 'Latex, scrap, wages & upkeep')}
+              </p>
+            </div>
+
+            <div className="h-52 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={financeBarData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(val: number) => formatRs(val)} />
+                <BarChart data={financeBarData} margin={{ top: 8, right: 6, left: -10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2ee" />
+                  <XAxis
+                    dataKey="label"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#334155', fontWeight: 700 }}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                  />
+                  <Tooltip
+                    formatter={(val: number) => formatRs(val)}
+                    contentStyle={{
+                      borderRadius: '16px',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '12px',
+                    }}
+                  />
                   <Bar
                     dataKey="amount"
-                    name={t(lang, 'මුදල (රු.)', 'Amount (Rs.)')}
-                    radius={[8, 8, 0, 0]}
+                    name={t(lang, 'මුදල', 'Amount')}
+                    radius={[10, 10, 10, 10]}
+                    barSize={32}
                   >
                     {financeBarData.map((entry, idx) => (
                       <Cell key={idx} fill={entry.fill} />

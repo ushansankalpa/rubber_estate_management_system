@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Lock,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -23,12 +25,7 @@ import {
 import { useEstate } from '../context/EstateContext';
 import { TankGaugeWidget } from '../components/TankGaugeWidget';
 import { formatDateFriendly, t } from '../i18n/translations';
-import {
-  calculateTankStock,
-  formatRs,
-  getTodayISO,
-  round2,
-} from '../utils/calculations';
+import { calculateTankStock, formatRs, getTodayISO, round2 } from '../utils/calculations';
 import { LorryCollection, PaymentStatus } from '../types/estate';
 
 export const LorryCollectionPage: React.FC = () => {
@@ -46,7 +43,7 @@ export const LorryCollectionPage: React.FC = () => {
     [db.dailyLogs, db.lorryCollections, db.settings]
   );
 
-  // Form state for adding/editing a lorry pickup
+  const [showForm, setShowForm] = useState<boolean>(() => db.lorryCollections.length === 0);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
   const [collectionDate, setCollectionDate] = useState<string>(getTodayISO());
   const [companyName, setCompanyName] = useState<string>(db.settings.defaultCompanyName);
@@ -67,7 +64,6 @@ export const LorryCollectionPage: React.FC = () => {
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Expected tank liters up to collectionDate
   const expectedTankForDate = useMemo(() => {
     return calculateTankStock(
       db.dailyLogs,
@@ -87,7 +83,6 @@ export const LorryCollectionPage: React.FC = () => {
     editingId,
   ]);
 
-  // When Bole reading is changed to 150, auto-set 0.4; also show suggested proportional factor
   const parsedBole = Number(boleReading) || 0;
   const suggestedProportionalFactor =
     parsedBole > 0 ? Number(((parsedBole / 150) * 0.4).toFixed(4)) : 0.4;
@@ -150,6 +145,7 @@ export const LorryCollectionPage: React.FC = () => {
     setPaymentStatus(col.paymentStatus);
     setReceiptNo(col.receiptNo);
     setNotes(col.notes);
+    setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -195,7 +191,7 @@ export const LorryCollectionPage: React.FC = () => {
       t(
         lang,
         'ලොරි කිරි භාරදීමේ සටහන සාර්ථකව සුරකින ලදී!',
-        'Lorry collection record saved successfully!'
+        'Lorry collection record saved!'
       )
     );
     setTimeout(() => setToast(null), 3500);
@@ -216,471 +212,446 @@ export const LorryCollectionPage: React.FC = () => {
           date: c.collectionDate.slice(5),
           estateLiters: c.estateTankLiters,
           lorryLiters: c.lorryMeasuredLiters,
-          dryKg: c.dryRubberKg,
         })),
     [db.lorryCollections]
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-          {t(lang, 'කිරි ටැංකිය සහ ලොරි බෝලේ ගණනය', 'Latex Tank & Lorry Bole Settlement')}
-        </h1>
-        <p className="text-sm text-slate-600">
-          {t(
-            lang,
-            'ටැංකියේ එකතු වූ කිරි ප්‍රමාණය සහ සමාගමේ ලොරියෙන් ලැබෙන බෝලේ (ඝනත්වය), වියළි කිලෝ සහ මුදල් පරීක්ෂාව',
-            'Compare estate tank records against lorry measurements, Bole readings (150 → ×0.4), and payouts'
-          )}
-        </p>
+    <div className="space-y-4 sm:space-y-5">
+      {/* Header Row */}
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+            {t(lang, 'ලොරි සහ බෝලේ ගණනය', 'Lorry & Bole')}
+          </h1>
+          <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
+            {t(lang, 'ටැංකියේ කිරි vs ලොරි බෝලේ (150 → ×0.4)', 'Tank stock vs. Lorry Metrolac settlement')}
+          </p>
+        </div>
+
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => {
+              if (editingId) resetForm();
+              setShowForm((v) => !v);
+            }}
+            className="px-4 py-2.5 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+          >
+            {showForm ? <ChevronUp className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            <span>{showForm ? t(lang, 'හකුළන්න', 'Close') : t(lang, 'නව ලොරි බිලක්', 'New Pickup')}</span>
+          </button>
+        )}
       </div>
 
-      {/* Live Tank Visual Gauge */}
+      {/* Hero Lime Tank Card */}
       <TankGaugeWidget
         lang={lang}
         tank={liveTank}
         capacityLiters={db.settings.tankCapacityLiters}
         showValue={isOwner}
+        onOpenLorry={
+          isOwner && !showForm
+            ? () => {
+                setShowForm(true);
+              }
+            : undefined
+        }
       />
+
+      {toast && (
+        <div className="p-3.5 rounded-2xl bg-[#eef8dc] border border-[#b7e864] text-[#11381e] text-xs font-extrabold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[#1e6637]" />
+          <span>{toast}</span>
+        </div>
+      )}
 
       {/* Lorry Entry Form (Owner Only) */}
       {isOwner ? (
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center">
-                <Truck className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
-                  {editingId
-                    ? t(lang, 'ලොරි වාර්තාව සංස්කරණය කරන්න', 'Edit Lorry Collection')
-                    : t(lang, 'නව ලොරි කිරි ලබාදීමක් ඇතුළත් කරන්න', 'Record New Lorry Collection')}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {t(
-                    lang,
-                    'ලොරි බිලේ සඳහන් ලීටර්, බෝලේ අගය සහ කිලෝවක මිල ඇතුළත් කරන්න',
-                    'Enter actual measured liters, Bole reading, factor, and rate per dry kg'
-                  )}
-                </p>
-              </div>
-            </div>
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="text-xs font-bold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-xl bg-stone-100 cursor-pointer"
-              >
-                {t(lang, 'අවලංගු කරන්න (Cancel)', 'Cancel Edit')}
-              </button>
-            )}
-          </div>
-
-          {/* Row 1: Date & Company */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                {t(lang, 'ලොරිය පැමිණි දිනය', 'Collection Date')}
-              </label>
-              <input
-                type="date"
-                required
-                value={collectionDate}
-                onChange={(e) => setCollectionDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold text-sm outline-none focus:border-emerald-600"
-              />
-              <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeTodayLatex}
-                  onChange={(e) => setIncludeTodayLatex(e.target.checked)}
-                  className="rounded text-emerald-700"
-                />
-                <span>
-                  {t(
-                    lang,
-                    'මෙම දිනයේ කැපූ කිරිත් මෙයට ඇතුළත්',
-                    'Includes latex tapped on this date'
-                  )}
-                </span>
-              </label>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                {t(lang, 'කිරි ලබාගන්නා ආයතනය', 'Buyer Company Name')}
-              </label>
-              <input
-                type="text"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-emerald-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                {t(lang, 'ලොරි අංකය / බිල් අංකය', 'Lorry / Receipt No.')}
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={lorryNumber}
-                  onChange={(e) => setLorryNumber(e.target.value)}
-                  placeholder="WP LB-4582"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-emerald-600"
-                />
-                <input
-                  type="text"
-                  value={receiptNo}
-                  onChange={(e) => setReceiptNo(e.target.value)}
-                  placeholder={t(lang, 'බිල් අංකය', 'Receipt #')}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-emerald-600"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Row 2: Tank Comparison & Actual Liters */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-stone-50 p-4 rounded-2xl border border-slate-200">
-            <div>
-              <div className="text-xs font-bold text-slate-500">
-                {t(
-                  lang,
-                  'අපේ දෛනික සටහන් අනුව ටැංකියේ කිරි',
-                  'Estate Recorded Tank Liters'
-                )}
-              </div>
-              <div className="text-2xl font-extrabold text-slate-900 mt-1">
-                {expectedTankForDate.toLocaleString()} L
-              </div>
-              <button
-                type="button"
-                onClick={() => setLorryLiters(String(expectedTankForDate))}
-                className="mt-1 text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
-              >
-                {t(lang, 'මෙම අගය ලොරි ලීටර් ලෙස ගන්න →', 'Copy to Lorry Liters →')}
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold text-emerald-900 mb-1">
-                {t(lang, 'ලොරියෙන් මැන ගත් සැබෑ ලීටර් ගණන *', 'Actual Lorry Measured Liters *')}
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                required
-                value={lorryLiters}
-                onChange={(e) => setLorryLiters(e.target.value)}
-                placeholder={t(lang, 'උදා: 950', 'e.g. 950')}
-                className="w-full text-xl font-extrabold px-3.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-white outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col justify-center">
-              <div className="text-xs font-bold text-slate-500">
-                {t(lang, 'ලීටර් වෙනස (ලොරිය - අපේ සටහන)', 'Liter Variance (Lorry vs Estate)')}
-              </div>
-              {parsedLorryLiters > 0 ? (
-                <div
-                  className={`mt-1 inline-flex items-center gap-1.5 text-lg font-extrabold ${
-                    varianceLiters < 0
-                      ? 'text-rose-600'
-                      : varianceLiters > 0
-                      ? 'text-emerald-700'
-                      : 'text-slate-800'
-                  }`}
-                >
-                  {varianceLiters < 0 && <AlertTriangle className="w-4 h-4" />}
-                  {varianceLiters > 0 ? `+${varianceLiters} L` : `${varianceLiters} L`}
-                  <span className="text-xs font-semibold text-slate-500">
-                    {varianceLiters === 0
-                      ? t(lang, '(හරියටම සමානයි)', '(Exact match)')
-                      : varianceLiters < 0
-                      ? t(lang, '(අඩුවීමක්)', '(Shortage)')
-                      : t(lang, '(වැඩිවීමක්)', '(Surplus)')}
-                  </span>
+        showForm && (
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.05)] p-4 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-[#eef8dc] text-[#1e6637] flex items-center justify-center">
+                  <Truck className="w-4 h-4" />
                 </div>
-              ) : (
-                <div className="text-sm text-slate-400 mt-1">—</div>
+                <h2 className="text-sm sm:text-base font-extrabold text-[#123d22]">
+                  {editingId
+                    ? t(lang, 'ලොරි වාර්තාව සංස්කරණය', 'Edit Lorry Pickup')
+                    : t(lang, 'ලොරි කිරි ලබාදීම සටහන් කරන්න', 'Record Lorry Pickup')}
+                </h2>
+              </div>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="text-xs font-bold text-slate-500 px-3 py-1 rounded-full bg-[#f4f6f3] cursor-pointer"
+                >
+                  {t(lang, 'අවලංගු', 'Cancel')}
+                </button>
               )}
             </div>
-          </div>
 
-          {/* Row 3: BOLE (Metrolac) & Dry Kg Calculator */}
-          <div className="bg-emerald-50/60 border-2 border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="flex items-center gap-2 text-emerald-950 font-extrabold text-sm">
-              <Scale className="w-4 h-4 text-emerald-700" />
-              <span>
-                {t(
-                  lang,
-                  '"බෝලේ" (ඝනත්වය) සහ වියළි රබර් කිලෝ ගණනය (උදා: බෝලේ 150 → ලීටර් × 0.4)',
-                  'Bole (Density) & Dry Rubber Weight Calculation (Bole 150 → Liters × 0.4)'
-                )}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t(lang, 'බෝලේ අගය (Bole Reading)', 'Bole Reading')}
-                </label>
-                <input
-                  type="number"
-                  step="1"
-                  value={boleReading}
-                  onChange={(e) => setBoleReading(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-extrabold text-base outline-none focus:border-emerald-600"
-                />
-                <div className="flex gap-1.5 mt-1.5">
-                  {[140, 150, 160].map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => {
-                        setBoleReading(String(val));
-                        if (val === 150) setFactor('0.4');
-                      }}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold border cursor-pointer ${
-                        Number(boleReading) === val
-                          ? 'bg-emerald-700 text-white border-emerald-700'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {val}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t(lang, 'ගුණ කරන අගය (Factor)', 'Multiplier Factor')}
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={factor}
-                  onChange={(e) => setFactor(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-extrabold text-base outline-none focus:border-emerald-600"
-                />
-                {parsedBole !== 150 && parsedBole > 0 && Number(factor) !== suggestedProportionalFactor && (
-                  <button
-                    type="button"
-                    onClick={() => setFactor(String(suggestedProportionalFactor))}
-                    className="mt-1 text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
-                  >
-                    {t(
-                      lang,
-                      `අනුපාත අගය (${suggestedProportionalFactor}) ගන්න`,
-                      `Use proportional (${suggestedProportionalFactor})`
-                    )}
-                  </button>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t(lang, 'වියළි රබර් බර (Dry Kg)', 'Dry Rubber Weight (kg)')}
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={manualDryKg !== '' ? manualDryKg : computedDryKg || ''}
-                  onChange={(e) => setManualDryKg(e.target.value)}
-                  placeholder={String(computedDryKg)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-400 bg-white font-extrabold text-base text-emerald-950 outline-none"
-                />
-                <div className="text-[11px] text-slate-500 mt-1">
-                  {parsedLorryLiters || 0} L × {parsedFactor} = <strong>{computedDryKg} kg</strong>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t(lang, '1 kg මිල (රු. / Rate per kg)', 'Price per 1 Dry Kg (Rs.)')}
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={ratePerKg}
-                  onChange={(e) => setRatePerKg(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-extrabold text-base outline-none focus:border-emerald-600"
-                />
-                <div className="text-[11px] text-emerald-800 font-bold mt-1">
-                  {t(lang, 'දළ මුදල:', 'Gross:')} {formatRs(grossAmount)}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Row 4: Deductions & Final Payout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Date & Company */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1">
-                  {t(lang, 'ඇමෝනියා අඩුකිරීම් (රු.)', 'Ammonia Deduction')}
+                  {t(lang, 'ලොරිය පැමිණි දිනය', 'Collection Date')}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={collectionDate}
+                  onChange={(e) => setCollectionDate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] font-bold text-sm outline-none focus:border-[#1e6637]"
+                />
+                <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeTodayLatex}
+                    onChange={(e) => setIncludeTodayLatex(e.target.checked)}
+                    className="rounded text-[#1e6637]"
+                  />
+                  <span>{t(lang, 'අද කැපූ කිරිත් ඇතුළත්', 'Includes today’s latex')}</span>
+                </label>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  {t(lang, 'කිරි ලබාගන්නා ආයතනය', 'Buyer Company')}
+                </label>
+                <input
+                  type="text"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm outline-none focus:border-[#1e6637]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t(lang, 'ලොරි අංකය', 'Lorry No.')}
+                  </label>
+                  <input
+                    type="text"
+                    value={lorryNumber}
+                    onChange={(e) => setLorryNumber(e.target.value)}
+                    placeholder="WP LB-4582"
+                    className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t(lang, 'බිල් අංකය', 'Receipt #')}
+                  </label>
+                  <input
+                    type="text"
+                    value={receiptNo}
+                    onChange={(e) => setReceiptNo(e.target.value)}
+                    placeholder="LL-1194"
+                    className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Tank vs Lorry Liters */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#f4f6f3] p-3.5 rounded-2xl">
+              <div>
+                <div className="text-[11px] font-bold text-slate-500">
+                  {t(lang, 'අපේ ටැංකි සටහන', 'Estate Tank')}
+                </div>
+                <div className="text-xl font-extrabold text-[#123d22] mt-0.5">
+                  {expectedTankForDate.toLocaleString()} L
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLorryLiters(String(expectedTankForDate))}
+                  className="text-[11px] font-extrabold text-[#1e6637] hover:underline cursor-pointer"
+                >
+                  {t(lang, 'මෙම අගය ගන්න →', 'Copy →')}
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-extrabold text-[#123d22] mb-1">
+                  {t(lang, 'ලොරියේ ලීටර් *', 'Lorry Liters *')}
                 </label>
                 <input
                   type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  min="0"
+                  required
+                  value={lorryLiters}
+                  onChange={(e) => setLorryLiters(e.target.value)}
+                  placeholder="950"
+                  className="w-full text-lg font-extrabold px-3 py-2 rounded-xl border-2 border-[#84cc16] bg-white outline-none"
+                />
+              </div>
+
+              <div className="col-span-2 sm:col-span-1 flex sm:flex-col items-center sm:items-start justify-between sm:justify-center pt-1 sm:pt-0">
+                <span className="text-[11px] font-bold text-slate-500">
+                  {t(lang, 'වෙනස (Variance):', 'Variance:')}
+                </span>
+                {parsedLorryLiters > 0 ? (
+                  <span
+                    className={`inline-flex items-center gap-1 text-sm font-extrabold ${
+                      varianceLiters < 0 ? 'text-rose-600' : 'text-[#1e6637]'
+                    }`}
+                  >
+                    {varianceLiters < 0 && <AlertTriangle className="w-3.5 h-3.5" />}
+                    {varianceLiters > 0 ? `+${varianceLiters} L` : `${varianceLiters} L`}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-400">—</span>
+                )}
+              </div>
+            </div>
+
+            {/* Bole 150 -> x0.4 Box (2x2 Mobile Grid) */}
+            <div className="bg-[#eef8dc] border border-[#c4f06b] rounded-2xl p-4 space-y-3">
+              <div className="flex items-center gap-1.5 text-[#11381e] font-extrabold text-xs">
+                <Scale className="w-4 h-4 text-[#1e6637]" />
+                <span>{t(lang, 'බෝලේ (ඝනත්වය) සහ වියළි රබර් ගණනය', 'Bole & Dry Kg Calculation')}</span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1c542e] mb-1">
+                    {t(lang, 'බෝලේ අගය', 'Bole Reading')}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    value={boleReading}
+                    onChange={(e) => setBoleReading(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-white font-extrabold text-sm outline-none"
+                  />
+                  <div className="flex gap-1 mt-1">
+                    {[140, 150, 160].map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          setBoleReading(String(val));
+                          if (val === 150) setFactor('0.4');
+                        }}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer ${
+                          Number(boleReading) === val
+                            ? 'bg-[#1e6637] text-white'
+                            : 'bg-white/80 text-slate-700'
+                        }`}
+                      >
+                        {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1c542e] mb-1">
+                    {t(lang, 'ගුණ කරන අගය', 'Factor')}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.0001"
+                    value={factor}
+                    onChange={(e) => setFactor(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-white font-extrabold text-sm outline-none"
+                  />
+                  {parsedBole !== 150 &&
+                    parsedBole > 0 &&
+                    Number(factor) !== suggestedProportionalFactor && (
+                      <button
+                        type="button"
+                        onClick={() => setFactor(String(suggestedProportionalFactor))}
+                        className="mt-1 text-[10px] font-extrabold text-[#1e6637] underline cursor-pointer"
+                      >
+                        {suggestedProportionalFactor} ?
+                      </button>
+                    )}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1c542e] mb-1">
+                    {t(lang, 'වියළි රබර් (kg)', 'Dry Rubber (kg)')}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    value={manualDryKg !== '' ? manualDryKg : computedDryKg || ''}
+                    onChange={(e) => setManualDryKg(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#84cc16] font-extrabold text-sm text-[#11381e] outline-none"
+                  />
+                  <div className="text-[10px] text-[#1c542e] mt-0.5 truncate">
+                    {parsedLorryLiters || 0}×{parsedFactor}={computedDryKg}kg
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#1c542e] mb-1">
+                    {t(lang, '1kg මිල (රු.)', 'Rate/kg (Rs.)')}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.5"
+                    value={ratePerKg}
+                    onChange={(e) => setRatePerKg(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-white font-extrabold text-sm outline-none"
+                  />
+                  <div className="text-[10px] font-extrabold text-[#1e6637] mt-0.5 truncate">
+                    {formatRs(grossAmount)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Deductions (3 compact cols) + Net Payout */}
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1 truncate">
+                  {t(lang, 'ඇමෝනියා (-)', 'Ammonia (-)')}
+                </label>
+                <input
+                  type="number"
+                  inputMode="numeric"
                   min="0"
                   value={ammoniaDed}
                   onChange={(e) => setAmmoniaDed(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-[#f9faf8] text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  {t(lang, 'ප්‍රවාහන ගාස්තු (රු.)', 'Transport Deduction')}
+                <label className="block text-[11px] font-bold text-slate-600 mb-1 truncate">
+                  {t(lang, 'ප්‍රවාහන (-)', 'Transport (-)')}
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   value={transportDed}
                   onChange={(e) => setTransportDed(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-[#f9faf8] text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  {t(lang, 'වෙනත් අඩුකිරීම් (රු.)', 'Other Deductions')}
+                <label className="block text-[11px] font-bold text-slate-600 mb-1 truncate">
+                  {t(lang, 'වෙනත් (-)', 'Other (-)')}
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   value={otherDed}
                   onChange={(e) => setOtherDed(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-[#f9faf8] text-xs font-bold"
                 />
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-emerald-900 text-white rounded-2xl p-4 flex items-center justify-between">
+            {/* Final Net Payout Card */}
+            <div className="bg-[#123d22] text-white rounded-2xl p-4 flex items-center justify-between">
               <div>
-                <div className="text-xs text-emerald-200 font-semibold">
-                  {t(lang, 'ලැබෙන ශුද්ධ මුදල (Net Payout)', 'Net Amount Receivable')}
+                <div className="text-[11px] text-white/75 font-semibold">
+                  {t(lang, 'අතට ලැබෙන ශුද්ධ මුදල (Net Payout)', 'Net Payout Receivable')}
                 </div>
-                <div className="text-2xl font-extrabold mt-0.5">{formatRs(netAmount)}</div>
-                {totalDeductions > 0 && (
-                  <div className="text-[11px] text-emerald-300">
-                    {t(lang, 'මුළු අඩුකිරීම්:', 'Deductions:')} {formatRs(totalDeductions)}
-                  </div>
-                )}
+                <div className="text-2xl font-extrabold text-[#c4f06b] mt-0.5">
+                  {formatRs(netAmount)}
+                </div>
               </div>
-              <Calculator className="w-8 h-8 text-emerald-400 shrink-0" />
+              <Calculator className="w-7 h-7 text-[#c4f06b] shrink-0" />
             </div>
-          </div>
 
-          {/* Options & Submit */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
-            <div className="flex flex-wrap items-center gap-5">
-              <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={emptiesTank}
-                  onChange={(e) => setEmptiesTank(e.target.checked)}
-                  className="w-4 h-4 rounded text-emerald-700"
-                />
-                <span>
-                  {t(
-                    lang,
-                    'ලොරියෙන් පසු ටැංකිය හිස් විය (Reset Tank)',
-                    'Tank emptied by this pickup'
-                  )}
-                </span>
-              </label>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={emptiesTank}
+                    onChange={(e) => setEmptiesTank(e.target.checked)}
+                    className="w-4 h-4 rounded text-[#1e6637]"
+                  />
+                  <span>{t(lang, 'ටැංකිය හිස් විය', 'Tank Emptied')}</span>
+                </label>
 
-              <select
-                value={paymentStatus}
-                onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
-                className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 bg-white"
+                <select
+                  value={paymentStatus}
+                  onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
+                  className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-extrabold text-[#123d22] bg-[#f4f6f3]"
+                >
+                  <option value="paid">{t(lang, '✓ මුදල් ලැබුණි', '✓ Paid')}</option>
+                  <option value="pending">{t(lang, '⏳ ලැබීමට ඇත', '⏳ Pending')}</option>
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
-                <option value="paid">{t(lang, '✓ මුදල් ලැබුණි (Paid)', '✓ Payment Received')}</option>
-                <option value="pending">
-                  {t(lang, '⏳ මුදල් ලැබීමට නියමිතයි (Pending)', '⏳ Payment Pending')}
-                </option>
-              </select>
+                <Plus className="w-4 h-4" />
+                <span>
+                  {editingId
+                    ? t(lang, 'ලොරි වාර්තාව යාවත්කාලීන කරන්න', 'Update Record')
+                    : t(lang, 'ලොරි වාර්තාව සුරකින්න', 'Save Lorry Pickup')}
+                </span>
+              </button>
             </div>
 
-            <button
-              type="submit"
-              className="px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm flex items-center gap-2 shadow-sm transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              {editingId
-                ? t(lang, 'ලොරි වාර්තාව යාවත්කාලීන කරන්න', 'Update Lorry Record')
-                : t(lang, 'ලොරි වාර්තාව සුරකින්න', 'Save Lorry Collection')}
-            </button>
-          </div>
-
-          {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold">
-              {error}
-            </div>
-          )}
-          {toast && (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-bold flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              <span>{toast}</span>
-            </div>
-          )}
-        </form>
+            {error && (
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                {error}
+              </div>
+            )}
+          </form>
+        )
       ) : (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3 text-amber-900 text-sm">
-          <Lock className="w-5 h-5 text-amber-600 shrink-0" />
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center gap-2.5 text-amber-900 text-xs font-semibold">
+          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
             {t(
               lang,
-              'ලොරි බිල්පත් සහ මුදල් විස්තර ඇතුළත් කිරීම වතු හිමිකරු (Owner) විසින් සිදු කරයි.',
-              'Entering lorry settlement bills and payouts is restricted to the Estate Owner.'
+              'ලොරි බිල්පත් සහ මුදල් විස්තර ඇතුළත් කිරීම වතු හිමිකරු විසින් සිදු කරයි.',
+              'Entering lorry settlement bills is restricted to the Estate Owner.'
             )}
           </span>
         </div>
       )}
 
-      {/* Visual Chart: Estate Recorded Tank Liters vs Lorry Measured Liters */}
+      {/* Comparison Bar Chart */}
       {chartData.length > 0 && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5">
-          <h3 className="font-extrabold text-base text-slate-900 mb-1">
-            {t(
-              lang,
-              'අපේ ටැංකි සටහන සහ ලොරියේ මිනුම අතර සංසන්දනය',
-              'Estate Recorded Tank Liters vs. Lorry Measured Liters'
-            )}
+        <div className="bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] p-4 sm:p-5">
+          <h3 className="font-extrabold text-sm sm:text-base text-[#123d22] mb-1">
+            {t(lang, 'අපේ ටැංකිය vs ලොරියේ මිනුම (L)', 'Estate Tank vs. Lorry Liters')}
           </h3>
-          <p className="text-xs text-slate-500 mb-4">
-            {t(
-              lang,
-              'සෑම ලොරි ගමනකදීම අපේ සටහන් වූ කිරි ලීටර් සහ ලොරියෙන් මැන ගත් ලීටර් ගණන',
-              'Comparison of recorded tank volume against actual buyer measurement per pickup'
-            )}
-          </p>
-          <div className="h-64 w-full">
+          <div className="h-52 w-full mt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Legend />
+              <BarChart data={chartData} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2ee" />
+                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
+                <Tooltip
+                  contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', fontSize: 12 }}
+                />
+                <Legend wrapperStyle={{ fontSize: '11px' }} />
                 <Bar
                   dataKey="estateLiters"
-                  name={t(lang, 'අපේ සටහන් ලීටර් (Estate L)', 'Estate Liters')}
-                  fill="#94a3b8"
-                  radius={[6, 6, 0, 0]}
+                  name={t(lang, 'අපේ ලීටර්', 'Estate L')}
+                  fill="#c9efb2"
+                  radius={[8, 8, 8, 8]}
                 />
                 <Bar
                   dataKey="lorryLiters"
-                  name={t(lang, 'ලොරියේ ලීටර් (Lorry L)', 'Lorry Liters')}
-                  fill="#059669"
-                  radius={[6, 6, 0, 0]}
+                  name={t(lang, 'ලොරි ලීටර්', 'Lorry L')}
+                  fill="#1e6637"
+                  radius={[8, 8, 8, 8]}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -688,130 +659,133 @@ export const LorryCollectionPage: React.FC = () => {
         </div>
       )}
 
-      {/* History Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-100">
-          <h3 className="font-extrabold text-base text-slate-900">
-            {t(lang, 'පසුගිය ලොරි කිරි භාරදීම් වාර්තා', 'Lorry Collection History')}
-          </h3>
-        </div>
+      {/* Lorry Pickup History — Mobile Cards on Phone, Table on Desktop */}
+      <div className="space-y-3">
+        <h3 className="font-extrabold text-sm sm:text-base text-[#123d22] px-1">
+          {t(lang, 'පසුගිය ලොරි වාර්තා', 'Lorry Pickup History')}
+        </h3>
 
         {sortedCollections.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="bg-white rounded-[24px] p-8 text-center text-xs font-semibold text-slate-400 border border-slate-100">
             {t(lang, 'තවම ලොරි වාර්තා ඇතුළත් කර නැත.', 'No lorry collections recorded yet.')}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-stone-50 text-xs font-bold text-slate-600 uppercase">
-                <tr>
-                  <th className="px-4 py-3">{t(lang, 'දිනය', 'Date')}</th>
-                  <th className="px-4 py-3">{t(lang, 'අපේ / ලොරි ලීටර්', 'Estate / Lorry L')}</th>
-                  <th className="px-4 py-3">{t(lang, 'බෝලේ (Factor)', 'Bole (Factor)')}</th>
-                  <th className="px-4 py-3">{t(lang, 'වියළි රබර්', 'Dry Kg')}</th>
-                  {isOwner && (
-                    <>
-                      <th className="px-4 py-3">{t(lang, '1kg මිල', 'Rate/kg')}</th>
-                      <th className="px-4 py-3">{t(lang, 'අඩුකිරීම්', 'Deductions')}</th>
-                      <th className="px-4 py-3">{t(lang, 'ශුද්ධ මුදල', 'Net Payout')}</th>
-                      <th className="px-4 py-3 text-right">{t(lang, 'ක්‍රියා', 'Actions')}</th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {sortedCollections.map((c) => {
-                  const deds =
-                    Number(c.ammoniaDeduction) +
-                    Number(c.transportDeduction) +
-                    Number(c.otherDeduction);
-                  return (
-                    <tr key={c.id} className="hover:bg-stone-50/70">
-                      <td className="px-4 py-3.5">
-                        <div className="font-bold text-slate-900">
-                          {formatDateFriendly(c.collectionDate, lang)}
-                        </div>
-                        <div className="text-xs text-slate-500">{c.companyName}</div>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="font-bold text-slate-900">
-                          {c.lorryMeasuredLiters} L{' '}
-                          <span className="text-xs font-normal text-slate-500">
-                            ({t(lang, 'අපේ:', 'Est:')} {c.estateTankLiters}L)
-                          </span>
-                        </div>
-                        <div
-                          className={`text-xs font-bold ${
-                            c.varianceLiters < 0 ? 'text-rose-600' : 'text-emerald-700'
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {sortedCollections.map((c) => {
+              const deds =
+                Number(c.ammoniaDeduction) +
+                Number(c.transportDeduction) +
+                Number(c.otherDeduction);
+              return (
+                <div
+                  key={c.id}
+                  className="bg-white rounded-[24px] p-4 border border-slate-100 shadow-[0_4px_18px_rgba(17,60,33,0.04)] space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-sm text-[#123d22]">
+                        {formatDateFriendly(c.collectionDate, lang)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate">{c.companyName}</div>
+                    </div>
+
+                    {isOwner && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            c.paymentStatus === 'paid'
+                              ? 'bg-[#e8f8ed] text-[#1a7a3a]'
+                              : 'bg-amber-50 text-amber-700'
                           }`}
                         >
-                          {c.varianceLiters > 0 ? `+${c.varianceLiters} L` : `${c.varianceLiters} L`}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-semibold">
-                        {c.boleReading}{' '}
-                        <span className="text-xs text-emerald-700 font-bold">
-                          (×{c.multiplierFactor})
+                          {c.paymentStatus === 'paid'
+                            ? t(lang, 'ලැබුණි', 'Paid')
+                            : t(lang, 'ලැබීමට', 'Pending')}
                         </span>
-                      </td>
-                      <td className="px-4 py-3.5 font-extrabold text-slate-900">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(c)}
+                          className="w-7 h-7 rounded-full bg-[#f4f6f3] hover:bg-[#eef8dc] text-slate-600 flex items-center justify-center cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                t(lang, 'මෙම වාර්තාව මකන්නද?', 'Delete this lorry record?')
+                              )
+                            ) {
+                              deleteLorryCollection(c.id);
+                            }
+                          }}
+                          className="w-7 h-7 rounded-full bg-[#f4f6f3] hover:bg-rose-50 text-rose-500 flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3 Pill Metrics */}
+                  <div className="grid grid-cols-3 gap-2 text-center bg-[#f8faf7] p-2.5 rounded-2xl">
+                    <div>
+                      <div className="text-[10px] text-slate-500 font-bold">
+                        {t(lang, 'ලොරි ලීටර්', 'Lorry L')}
+                      </div>
+                      <div className="text-xs sm:text-sm font-extrabold text-[#123d22]">
+                        {c.lorryMeasuredLiters} L
+                      </div>
+                      <div
+                        className={`text-[10px] font-bold ${
+                          c.varianceLiters < 0 ? 'text-rose-600' : 'text-[#1e6637]'
+                        }`}
+                      >
+                        ({c.varianceLiters > 0 ? `+${c.varianceLiters}` : c.varianceLiters}L)
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-[10px] text-slate-500 font-bold">
+                        {t(lang, 'බෝලේ', 'Bole')}
+                      </div>
+                      <div className="text-xs sm:text-sm font-extrabold text-[#123d22]">
+                        {c.boleReading}
+                      </div>
+                      <div className="text-[10px] font-bold text-[#1e6637]">
+                        ×{c.multiplierFactor}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-[10px] text-slate-500 font-bold">
+                        {t(lang, 'වියළි බර', 'Dry Kg')}
+                      </div>
+                      <div className="text-xs sm:text-sm font-extrabold text-[#123d22]">
                         {c.dryRubberKg} kg
-                      </td>
+                      </div>
                       {isOwner && (
-                        <>
-                          <td className="px-4 py-3.5">{formatRs(c.ratePerKg)}</td>
-                          <td className="px-4 py-3.5 text-rose-600 font-medium">
-                            {deds > 0 ? formatRs(deds) : '—'}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="font-extrabold text-emerald-800">
-                              {formatRs(c.netAmount)}
-                            </div>
-                            <span
-                              className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                c.paymentStatus === 'paid'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}
-                            >
-                              {c.paymentStatus === 'paid'
-                                ? t(lang, 'ලැබුණි', 'Paid')
-                                : t(lang, 'ලැබීමට ඇත', 'Pending')}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => startEdit(c)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-emerald-700 cursor-pointer"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (
-                                    window.confirm(
-                                      t(lang, 'මෙම වාර්තාව මකන්නද?', 'Delete this lorry record?')
-                                    )
-                                  ) {
-                                    deleteLorryCollection(c.id);
-                                  }
-                                }}
-                                className="p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </>
+                        <div className="text-[10px] text-slate-500">@{c.ratePerKg}</div>
                       )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+
+                  {isOwner && (
+                    <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
+                      <span className="text-slate-500 font-semibold">
+                        {deds > 0
+                          ? `${t(lang, 'අඩුකිරීම්:', 'Ded:')} ${formatRs(deds)}`
+                          : t(lang, 'අඩුකිරීම් නැත', 'No deductions')}
+                      </span>
+                      <span className="text-base font-extrabold text-[#1e6637]">
+                        {formatRs(c.netAmount)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
