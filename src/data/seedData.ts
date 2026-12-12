@@ -368,7 +368,7 @@ export function createInitialSeedData(): EstateDatabaseState {
     settings: {
       estateName: 'සශ්‍රීක රබර් වත්ත',
       defaultDailyWage: 1500,
-      tankCapacityLiters: 1200,
+      tankCapacityLiters: 630,
       defaultCompanyName: 'ලංකා ලේටෙක්ස් සමාගම (Lanka Latex Co.)',
       defaultBole: 150,
       defaultFactor: 0.4,

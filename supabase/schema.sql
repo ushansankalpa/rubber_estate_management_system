@@ -51,7 +51,7 @@ create table if not exists public.estate_settings (
   id int primary key default 1 check (id = 1),
   estate_name text not null default 'සශ්‍රීක රබර් වත්ත',
   default_daily_wage numeric(10,2) not null default 1500.00,
-  tank_capacity_liters numeric(10,2) not null default 1200.00,
+  tank_capacity_liters numeric(10,2) not null default 630.00,
   default_company_name text not null default 'ලංකා ලේටෙක්ස් සමාගම (Lanka Latex Co.)',
   default_bole numeric(10,2) not null default 150.00,
   default_factor numeric(10,4) not null default 0.4000,

@@ -24,8 +24,14 @@ import {
 } from 'recharts';
 import { useEstate } from '../context/EstateContext';
 import { TankGaugeWidget } from '../components/TankGaugeWidget';
-import { formatDateFriendly, t } from '../i18n/translations';
-import { calculateTankStock, formatRs, getTodayISO, round2 } from '../utils/calculations';
+import { formatDateFriendly, formatYearMonthLabel, getAvailableMonths, t } from '../i18n/translations';
+import {
+  calculateTankStock,
+  formatRs,
+  getCurrentYearMonth,
+  getTodayISO,
+  round2,
+} from '../utils/calculations';
 import { LorryCollection, PaymentStatus } from '../types/estate';
 
 export const LorryCollectionPage: React.FC = () => {
@@ -58,11 +64,74 @@ export const LorryCollectionPage: React.FC = () => {
   const [transportDed, setTransportDed] = useState<string>('0');
   const [otherDed, setOtherDed] = useState<string>('0');
   const [emptiesTank, setEmptiesTank] = useState<boolean>(true);
-  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('paid');
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('pending');
   const [receiptNo, setReceiptNo] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const availableMonths = useMemo(() => {
+    const fromLorry = db.lorryCollections.map((c) => c.collectionDate.slice(0, 7));
+    return getAvailableMonths(fromLorry);
+  }, [db.lorryCollections]);
+
+  const [settlementMonth, setSettlementMonth] = useState<string>(
+    availableMonths.includes(getCurrentYearMonth()) ? getCurrentYearMonth() : availableMonths[0]
+  );
+
+  const monthSettlement = useMemo(() => {
+    const items = db.lorryCollections.filter((c) =>
+      c.collectionDate.startsWith(settlementMonth)
+    );
+    const pendingItems = items.filter((c) => c.paymentStatus === 'pending');
+    const pendingAmount = round2(
+      pendingItems.reduce((s, c) => s + Number(c.netAmount || 0), 0)
+    );
+    const paidAmount = round2(
+      items
+        .filter((c) => c.paymentStatus === 'paid')
+        .reduce((s, c) => s + Number(c.netAmount || 0), 0)
+    );
+    const totalDryKg = round2(items.reduce((s, c) => s + Number(c.dryRubberKg || 0), 0));
+    const totalLiters = round2(
+      items.reduce((s, c) => s + Number(c.lorryMeasuredLiters || 0), 0)
+    );
+    return {
+      trips: items.length,
+      pendingItems,
+      pendingAmount,
+      paidAmount,
+      totalAmount: round2(pendingAmount + paidAmount),
+      totalDryKg,
+      totalLiters,
+    };
+  }, [db.lorryCollections, settlementMonth]);
+
+  const handleSettleAllMonthPickups = async () => {
+    if (monthSettlement.pendingItems.length === 0) return;
+    if (
+      !window.confirm(
+        t(
+          lang,
+          `${formatYearMonthLabel(settlementMonth, 'si')} මාසයේ ලොරි ගමන් ${monthSettlement.pendingItems.length} සඳහා මුළු මුදල (${formatRs(monthSettlement.pendingAmount)}) ලැබුණු බව ලකුණු කරන්නද?`,
+          `Mark all ${monthSettlement.pendingItems.length} pending lorry pickups (${formatRs(monthSettlement.pendingAmount)}) as Paid?`
+        )
+      )
+    ) {
+      return;
+    }
+    for (const col of monthSettlement.pendingItems) {
+      await upsertLorryCollection({ ...col, paymentStatus: 'paid' });
+    }
+    setToast(
+      t(
+        lang,
+        'මාස අවසාන සියලු ලොරි ගෙවීම් ලැබුණු බව සටහන් කරන ලදී!',
+        'All month-end lorry payouts marked as Paid!'
+      )
+    );
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const expectedTankForDate = useMemo(() => {
     return calculateTankStock(
@@ -120,7 +189,7 @@ export const LorryCollectionPage: React.FC = () => {
     setTransportDed('0');
     setOtherDed('0');
     setEmptiesTank(true);
-    setPaymentStatus('paid');
+    setPaymentStatus('pending');
     setReceiptNo('');
     setNotes('');
     setError(null);
@@ -244,7 +313,7 @@ export const LorryCollectionPage: React.FC = () => {
         )}
       </div>
 
-      {/* Hero Lime Tank Card */}
+      {/* Hero Lime 3-Barrel Tank Card */}
       <TankGaugeWidget
         lang={lang}
         tank={liveTank}
@@ -258,6 +327,86 @@ export const LorryCollectionPage: React.FC = () => {
             : undefined
         }
       />
+
+      {/* Month-End Company Payment Settlement Card (All Pickups Settled Together at Month-End) */}
+      {isOwner && (
+        <div className="bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#141a15]">
+                {t(lang, 'මාස අවසාන ලොරි ගෙවීම් සාරාංශය', 'Month-End Company Settlement')}
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                {t(
+                  lang,
+                  'මස තුළ බැරල් පිරුණු සෑම ලොරි ගමනකම මුළු මුදල මාස අන්තිමේදී ලැබේ',
+                  'Combined company payout across all pickups in the month'
+                )}
+              </p>
+            </div>
+            <select
+              value={settlementMonth}
+              onChange={(e) => setSettlementMonth(e.target.value)}
+              className="px-3 py-1.5 rounded-full bg-[#f6f7f6] font-extrabold text-xs text-[#141a15] outline-none cursor-pointer"
+            >
+              {availableMonths.map((ym) => (
+                <option key={ym} value={ym}>
+                  {formatYearMonthLabel(ym, lang)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center bg-[#f6f7f6] p-3 rounded-2xl">
+            <div>
+              <div className="text-[10px] font-bold text-slate-500">
+                {t(lang, 'ලොරි ගමන්', 'Trips')}
+              </div>
+              <div className="text-sm font-extrabold text-[#141a15]">{monthSettlement.trips}</div>
+              <div className="text-[10px] text-slate-400">{monthSettlement.totalDryKg} kg</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold text-amber-600">
+                {t(lang, 'ලැබීමට ඇත', 'Pending')}
+              </div>
+              <div className="text-sm font-extrabold text-amber-700 truncate">
+                {formatRs(monthSettlement.pendingAmount)}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                {monthSettlement.pendingItems.length} {t(lang, 'බිල්', 'bills')}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold text-[#5ea81e]">
+                {t(lang, 'ලැබුණු මුදල', 'Received')}
+              </div>
+              <div className="text-sm font-extrabold text-[#141a15] truncate">
+                {formatRs(monthSettlement.paidAmount)}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                {t(lang, 'මුළු:', 'Tot:')} {formatRs(monthSettlement.totalAmount)}
+              </div>
+            </div>
+          </div>
+
+          {monthSettlement.pendingItems.length > 0 && (
+            <button
+              type="button"
+              onClick={handleSettleAllMonthPickups}
+              className="w-full py-2.5 px-4 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-xs inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {t(
+                  lang,
+                  `මාස අවසාන මුළු මුදල (${formatRs(monthSettlement.pendingAmount)}) ලැබුණු බව ලකුණු කරන්න`,
+                  `Mark All Month-End Payout (${formatRs(monthSettlement.pendingAmount)}) Received`
+                )}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
 
       {toast && (
         <div className="p-3.5 rounded-2xl bg-[#eef8dc] border border-[#b7e864] text-[#11381e] text-xs font-extrabold flex items-center gap-2">
@@ -579,22 +728,24 @@ export const LorryCollectionPage: React.FC = () => {
                     onChange={(e) => setEmptiesTank(e.target.checked)}
                     className="w-4 h-4 rounded text-[#1e6637]"
                   />
-                  <span>{t(lang, 'ටැංකිය හිස් විය', 'Tank Emptied')}</span>
+                  <span>{t(lang, 'බැරල් 3 හිස් විය (Reset)', 'Barrels Emptied')}</span>
                 </label>
 
                 <select
                   value={paymentStatus}
                   onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
-                  className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-extrabold text-[#123d22] bg-[#f4f6f3]"
+                  className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-extrabold text-[#141a15] bg-[#f6f7f6]"
                 >
-                  <option value="paid">{t(lang, '✓ මුදල් ලැබුණි', '✓ Paid')}</option>
-                  <option value="pending">{t(lang, '⏳ ලැබීමට ඇත', '⏳ Pending')}</option>
+                  <option value="pending">
+                    {t(lang, '⏳ මාස අවසානයේ මුදල් ලැබේ (Pending)', '⏳ Month-End Pending')}
+                  </option>
+                  <option value="paid">{t(lang, '✓ මුදල් ලැබුණි (Paid)', '✓ Paid')}</option>
                 </select>
               </div>
 
               <button
                 type="submit"
-                className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>

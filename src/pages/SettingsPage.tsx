@@ -178,7 +178,7 @@ export const SettingsPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-1">
-                {t(lang, 'ටැංකි ධාරිතාව (L)', 'Tank Cap (L)')}
+                {t(lang, 'බැරල් 3 මුළු ධාරිතාව (L)', '3 Barrels Total (L)')}
               </label>
               <input
                 type="number"

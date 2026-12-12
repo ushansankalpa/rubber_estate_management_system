@@ -103,7 +103,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ activeTab, onSelectTab, ch
             className="bg-[#d8f59d] rounded-[22px] p-4 cursor-pointer transition hover:brightness-[0.98]"
           >
             <div className="flex items-center justify-between text-xs font-semibold text-[#233319]">
-              <span>{t(lang, 'ටැංකියේ කිරි', 'Tank Latex')}</span>
+              <span>{t(lang, 'බැරල් 3 (630 L)', '3 Barrels (630 L)')}</span>
               <span className="bg-white/75 px-2 py-0.5 rounded-full text-[11px] font-extrabold text-[#141a15]">
                 {tankPct}%
               </span>

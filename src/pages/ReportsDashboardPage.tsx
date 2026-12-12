@@ -130,6 +130,12 @@ export const ReportsDashboardPage: React.FC = () => {
       )
     );
     const lorryNetIncome = round2(lorries.reduce((s, c) => s + Number(c.netAmount || 0), 0));
+    const lorryPendingIncome = round2(
+      lorries
+        .filter((c) => c.paymentStatus === 'pending')
+        .reduce((s, c) => s + Number(c.netAmount || 0), 0)
+    );
+    const lorryReceivedIncome = round2(lorryNetIncome - lorryPendingIncome);
     const lorryDryKg = round2(lorries.reduce((s, c) => s + Number(c.dryRubberKg || 0), 0));
 
     const scraps = db.scrapRecords.filter(
@@ -185,6 +191,8 @@ export const ReportsDashboardPage: React.FC = () => {
       lorryGrossIncome,
       lorryDeductions,
       lorryNetIncome,
+      lorryPendingIncome,
+      lorryReceivedIncome,
       lorryDryKg,
       scrapSoldKg,
       scrapIncome,
@@ -631,6 +639,45 @@ export const ReportsDashboardPage: React.FC = () => {
             {t(lang, 'අවසන් ශුද්ධ ලාභය', 'Final Net Profit')}
           </span>
           <span className="text-xl font-extrabold">{formatRs(report.netProfit)}</span>
+        </div>
+
+        {/* Month-End Cash Settlement Breakdown (Company Pending vs Salaries Due) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
+          <div className="bg-[#f6f7f6] rounded-2xl p-3">
+            <div className="text-[11px] font-semibold text-slate-500">
+              {t(lang, 'ලොරියෙන් මාස අන්තිමේ ලැබීමට ඇත', 'Pending Lorry Payout')}
+            </div>
+            <div className="text-base font-extrabold text-amber-700 mt-0.5">
+              {formatRs(report.lorryPendingIncome)}
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {t(lang, 'දැනට ලැබුණු:', 'Received:')} {formatRs(report.lorryReceivedIncome)}
+            </div>
+          </div>
+
+          <div className="bg-[#f6f7f6] rounded-2xl p-3">
+            <div className="text-[11px] font-semibold text-slate-500">
+              {t(lang, 'මාස අන්තිමේ සේවක ඉතිරි පඩිය', 'Month-End Salaries Due')}
+            </div>
+            <div className="text-base font-extrabold text-[#141a15] mt-0.5">
+              {formatRs(report.netSalaryBalanceAfterAdvances)}
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {t(lang, 'අත්තිකාරම් අඩු කළ පසු', 'After advances deducted')}
+            </div>
+          </div>
+
+          <div className="bg-[#eef8dc] rounded-2xl p-3">
+            <div className="text-[11px] font-semibold text-[#2d401c]">
+              {t(lang, 'මාස අන්තිම අතේ ඉතිරි මුදල', 'Month-End Cash Balance')}
+            </div>
+            <div className="text-base font-extrabold text-[#141a15] mt-0.5">
+              {formatRs(round2(report.lorryNetIncome - report.netSalaryBalanceAfterAdvances))}
+            </div>
+            <div className="text-[10px] text-[#2d401c]/75">
+              {t(lang, 'ලොරි මුදල − ඉතිරි සේවක පඩි', 'Lorry payout − due salaries')}
+            </div>
+          </div>
         </div>
       </div>
 
