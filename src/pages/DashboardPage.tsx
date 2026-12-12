@@ -320,7 +320,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         {/* KPI 4: Net Profit (Owner) or Scrap Stock (Supervisor) */}
         {isOwner ? (
           <div
-            onClick={() => onNavigate('lorry')}
+            onClick={() => onNavigate('reports')}
             className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 cursor-pointer hover:border-emerald-200 transition min-w-0"
           >
             <div className="flex items-start justify-between gap-1.5">
@@ -376,7 +376,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       </div>
 
       {/* Quick Action Pill Strip */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid ${isOwner ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-2`}>
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => onNavigate('reports')}
+            className="py-2.5 px-3 rounded-2xl bg-[#123d22] text-[#c4f06b] shadow-2xs flex items-center justify-center gap-1.5 text-xs font-extrabold hover:bg-[#1e6637] transition cursor-pointer"
+          >
+            <TrendingUp className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t(lang, 'සම්පූර්ණ ලාභ වාර්තාව', 'Full P&L Report')}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onNavigate('lorry')}

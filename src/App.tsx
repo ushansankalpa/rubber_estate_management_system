@@ -3,6 +3,7 @@ import { EstateProvider, useEstate } from './context/EstateContext';
 import { LoginScreen } from './components/LoginScreen';
 import { AppLayout, NavTab } from './components/AppLayout';
 import { DashboardPage } from './pages/DashboardPage';
+import { ReportsDashboardPage } from './pages/ReportsDashboardPage';
 import { DailyEntryPage } from './pages/DailyEntryPage';
 import { LorryCollectionPage } from './pages/LorryCollectionPage';
 import { WorkersPayrollPage } from './pages/WorkersPayrollPage';
@@ -28,6 +29,7 @@ const MainRouter: React.FC = () => {
   return (
     <AppLayout activeTab={activeTab} onSelectTab={setActiveTab}>
       {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
+      {activeTab === 'reports' && <ReportsDashboardPage />}
       {activeTab === 'daily' && <DailyEntryPage />}
       {activeTab === 'lorry' && <LorryCollectionPage />}
       {activeTab === 'workers' && <WorkersPayrollPage />}

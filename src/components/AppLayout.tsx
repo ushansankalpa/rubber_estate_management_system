@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard,
+  BarChart3,
   Droplets,
   Truck,
   Users,
@@ -16,7 +17,14 @@ import { t } from '../i18n/translations';
 import { calculateTankStock } from '../utils/calculations';
 import { MobileInstallBanner } from './MobileInstallBanner';
 
-export type NavTab = 'dashboard' | 'daily' | 'lorry' | 'workers' | 'scrap_expenses' | 'settings';
+export type NavTab =
+  | 'dashboard'
+  | 'reports'
+  | 'daily'
+  | 'lorry'
+  | 'workers'
+  | 'scrap_expenses'
+  | 'settings';
 
 interface AppLayoutProps {
   activeTab: NavTab;
@@ -57,6 +65,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ activeTab, onSelectTab, ch
       en: 'Dashboard',
       shortEn: 'Home',
       icon: LayoutDashboard,
+    },
+    {
+      id: 'reports',
+      si: 'සම්පූර්ණ වාර්තා සහ ලාභය',
+      shortSi: 'වාර්තා',
+      en: 'Full P&L Reports',
+      shortEn: 'Reports',
+      icon: BarChart3,
+      ownerOnly: true,
     },
     {
       id: 'daily',
@@ -102,6 +119,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ activeTab, onSelectTab, ch
   ];
 
   const visibleNav = navItems.filter((item) => !item.ownerOnly || isOwner);
+  const mobileDockNav = visibleNav.filter((item) => item.id !== 'settings');
 
   const handleNavClick = (tab: NavTab) => {
     onSelectTab(tab);
@@ -311,6 +329,21 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ activeTab, onSelectTab, ch
                 </button>
               </div>
 
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('settings')}
+                  title={t(lang, 'සැකසුම්', 'Settings')}
+                  className={`lg:hidden w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
+                    activeTab === 'settings'
+                      ? 'bg-[#c4f06b] text-[#11381e]'
+                      : 'bg-white/12 text-white hover:bg-white/20'
+                  }`}
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={logout}
@@ -337,7 +370,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ activeTab, onSelectTab, ch
         style={{ paddingBottom: 'max(0.65rem, env(safe-area-inset-bottom))' }}
       >
         <nav className="pointer-events-auto max-w-md mx-auto bg-[#1b5e33]/95 backdrop-blur-md rounded-full p-1.5 shadow-[0_12px_32px_rgba(14,52,27,0.38)] border border-white/15 flex items-center justify-between gap-1">
-          {visibleNav.map((item) => {
+          {mobileDockNav.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
