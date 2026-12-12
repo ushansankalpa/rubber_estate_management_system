@@ -251,7 +251,7 @@ export const WorkersPayrollPage: React.FC = () => {
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2 no-print">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+          <h1 className="text-xl font-extrabold text-[#141a15] tracking-tight">
             {t(lang, 'සේවක වැටුප්', 'Workers & Payroll')}
           </h1>
           <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
@@ -276,7 +276,7 @@ export const WorkersPayrollPage: React.FC = () => {
             <button
               type="button"
               onClick={openNewWorkerModal}
-              className="px-3.5 py-2 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs inline-flex items-center gap-1 cursor-pointer shadow-sm"
+              className="px-3.5 py-2 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-xs inline-flex items-center gap-1 cursor-pointer shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">{t(lang, 'සේවකයෙක්', 'Worker')}</span>
@@ -328,7 +328,7 @@ export const WorkersPayrollPage: React.FC = () => {
           onClick={() => setSubView('payroll')}
           className={`flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
             subView === 'payroll'
-              ? 'bg-[#1e6637] text-white shadow-xs'
+              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -339,7 +339,7 @@ export const WorkersPayrollPage: React.FC = () => {
           onClick={() => setSubView('adjustments')}
           className={`flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
             subView === 'adjustments'
-              ? 'bg-[#1e6637] text-white shadow-xs'
+              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -350,7 +350,7 @@ export const WorkersPayrollPage: React.FC = () => {
           onClick={() => setSubView('grid')}
           className={`flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
             subView === 'grid'
-              ? 'bg-[#1e6637] text-white shadow-xs'
+              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -523,7 +523,7 @@ export const WorkersPayrollPage: React.FC = () => {
                 onClick={() => setAdjType('bonus')}
                 className={`py-2 px-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
                   adjType === 'bonus'
-                    ? 'bg-[#1e6637] text-white shadow-xs'
+                    ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
                     : 'text-slate-600'
                 }`}
               >

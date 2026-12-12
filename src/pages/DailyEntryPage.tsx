@@ -241,7 +241,7 @@ export const DailyEntryPage: React.FC = () => {
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+          <h1 className="text-xl font-extrabold text-[#141a15] tracking-tight">
             {t(lang, 'දෛනික කිරි සටහන්', 'Daily Latex Entry')}
           </h1>
           <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
@@ -618,7 +618,7 @@ export const DailyEntryPage: React.FC = () => {
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-3.5 px-5 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-50"
+              className="flex-1 py-3.5 px-5 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>

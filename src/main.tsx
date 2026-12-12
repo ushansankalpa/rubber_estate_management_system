@@ -6,8 +6,8 @@ import './index.css';
 import App from './App';
 
 if (Capacitor.isNativePlatform()) {
-  StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-  StatusBar.setBackgroundColor({ color: '#123d22' }).catch(() => {});
+  StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+  StatusBar.setBackgroundColor({ color: '#f6f7f6' }).catch(() => {});
 }
 
 createRoot(document.getElementById('root')!).render(

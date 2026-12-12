@@ -69,7 +69,7 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5 max-w-4xl">
       <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+        <h1 className="text-xl font-extrabold text-[#141a15] tracking-tight">
           {t(lang, 'සැකසුම් (Settings)', 'Settings & Cloud')}
         </h1>
         <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
@@ -82,7 +82,7 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* App Identity & Mobile App Guide Card */}
-      <div className="bg-gradient-to-br from-[#d6f594] via-[#c7ef74] to-[#b8e85d] rounded-[26px] p-4 sm:p-5 text-[#11381e] space-y-3 shadow-xs">
+      <div className="bg-[#d8f59d] rounded-[28px] p-5 text-[#141a15] space-y-3">
         <div className="flex items-center gap-3.5">
           <img
             src="/app-logo.png"

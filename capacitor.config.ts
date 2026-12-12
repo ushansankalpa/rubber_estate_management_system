@@ -9,8 +9,8 @@ const config: CapacitorConfig = {
   },
   plugins: {
     StatusBar: {
-      style: 'DARK',
-      backgroundColor: '#123d22',
+      style: 'LIGHT',
+      backgroundColor: '#f6f7f6',
     },
   },
 };

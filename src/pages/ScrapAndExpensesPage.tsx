@@ -91,7 +91,7 @@ export const ScrapAndExpensesPage: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5">
       <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+        <h1 className="text-xl font-extrabold text-[#141a15] tracking-tight">
           {t(lang, 'ඔට්ටපාලු සහ වතු වියදම්', 'Scrap Rubber & Expenses')}
         </h1>
         <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
@@ -110,7 +110,7 @@ export const ScrapAndExpensesPage: React.FC = () => {
           onClick={() => setMobileSection('scrap')}
           className={`flex-1 py-2.5 rounded-full text-xs font-extrabold transition cursor-pointer ${
             mobileSection === 'scrap'
-              ? 'bg-[#1e6637] text-white shadow-xs'
+              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
               : 'text-slate-600'
           }`}
         >
@@ -121,7 +121,7 @@ export const ScrapAndExpensesPage: React.FC = () => {
           onClick={() => setMobileSection('expenses')}
           className={`flex-1 py-2.5 rounded-full text-xs font-extrabold transition cursor-pointer ${
             mobileSection === 'expenses'
-              ? 'bg-[#1e6637] text-white shadow-xs'
+              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
               : 'text-slate-600'
           }`}
         >
@@ -156,7 +156,7 @@ export const ScrapAndExpensesPage: React.FC = () => {
                 onClick={() => setScrapType('collected')}
                 className={`py-2 px-3 rounded-full text-xs font-extrabold cursor-pointer transition ${
                   scrapType === 'collected'
-                    ? 'bg-[#1e6637] text-white shadow-xs'
+                    ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
                     : 'text-slate-600'
                 }`}
               >

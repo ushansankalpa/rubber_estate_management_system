@@ -221,7 +221,7 @@ export const LorryCollectionPage: React.FC = () => {
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
+          <h1 className="text-xl font-extrabold text-[#141a15] tracking-tight">
             {t(lang, 'ලොරි සහ බෝලේ ගණනය', 'Lorry & Bole')}
           </h1>
           <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
@@ -236,7 +236,7 @@ export const LorryCollectionPage: React.FC = () => {
               if (editingId) resetForm();
               setShowForm((v) => !v);
             }}
-            className="px-4 py-2.5 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+            className="px-4 py-2.5 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
           >
             {showForm ? <ChevronUp className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             <span>{showForm ? t(lang, 'හකුළන්න', 'Close') : t(lang, 'නව ලොරි බිලක්', 'New Pickup')}</span>
@@ -558,16 +558,16 @@ export const LorryCollectionPage: React.FC = () => {
             </div>
 
             {/* Final Net Payout Card */}
-            <div className="bg-[#123d22] text-white rounded-2xl p-4 flex items-center justify-between">
+            <div className="bg-[#d8f59d] text-[#141a15] rounded-2xl p-4 flex items-center justify-between">
               <div>
-                <div className="text-[11px] text-white/75 font-semibold">
+                <div className="text-[11px] text-[#2d401c] font-bold">
                   {t(lang, 'අතට ලැබෙන ශුද්ධ මුදල (Net Payout)', 'Net Payout Receivable')}
                 </div>
-                <div className="text-2xl font-extrabold text-[#c4f06b] mt-0.5">
+                <div className="text-2xl font-extrabold text-[#141a15] mt-0.5">
                   {formatRs(netAmount)}
                 </div>
               </div>
-              <Calculator className="w-7 h-7 text-[#c4f06b] shrink-0" />
+              <Calculator className="w-7 h-7 text-[#5ea81e] shrink-0" />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

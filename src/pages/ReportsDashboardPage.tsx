@@ -1,16 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Share as CapShare } from '@capacitor/share';
 import {
-  TrendingUp,
-  TrendingDown,
   Wallet,
   Users,
   Receipt,
   Droplets,
   Printer,
   Share2,
-  PieChart as PieIcon,
-  BarChart3,
   CheckCircle2,
   Clock,
   Lock,
@@ -21,9 +17,7 @@ import {
   Bar,
   XAxis,
   YAxis,
-  CartesianGrid,
   Tooltip,
-  Legend,
   PieChart,
   Pie,
   Cell,
@@ -46,14 +40,14 @@ import {
 import { ExpenseCategory } from '../types/estate';
 
 const EXPENSE_COLORS: Record<string, string> = {
-  salaries: '#1e6637',
-  bonuses: '#84cc16',
-  ammonia_acid: '#0ea5e9',
-  fertilizer: '#f59e0b',
-  weeding_labor: '#8b5cf6',
-  equipment: '#ec4899',
-  transport: '#14b8a6',
-  other: '#64748b',
+  salaries: '#86d630',
+  bonuses: '#cef09e',
+  ammonia_acid: '#38bdf8',
+  fertilizer: '#fbbf24',
+  weeding_labor: '#a78bfa',
+  equipment: '#f472b6',
+  transport: '#2dd4bf',
+  other: '#94a3b8',
 };
 
 export const ReportsDashboardPage: React.FC = () => {
@@ -86,14 +80,12 @@ export const ReportsDashboardPage: React.FC = () => {
     [db.dailyLogs, db.lorryCollections, db.settings]
   );
 
-  // Prefix filter: 'YYYY-MM' for monthly, '' for all-time
   const datePrefix = scope === 'monthly' ? selectedMonth : '';
 
   const report = useMemo(() => {
     const logs = db.dailyLogs.filter((l) => !datePrefix || l.logDate.startsWith(datePrefix));
     const tappedLogs = logs.filter((l) => l.status === 'tapped');
     const rainDays = logs.filter((l) => l.status === 'rain').length;
-    const noTappingDays = logs.filter((l) => l.status === 'no_tapping').length;
 
     const totalTappedLiters = round2(
       tappedLogs.reduce((s, l) => s + Number(l.totalLiters || 0), 0)
@@ -121,7 +113,6 @@ export const ReportsDashboardPage: React.FC = () => {
     const totalLaborCost = round2(workerBaseWages + workerBonuses);
     const netSalaryBalanceAfterAdvances = round2(totalLaborCost - workerAdvances);
 
-    // Lorry income & deductions
     const lorries = db.lorryCollections.filter(
       (c) => !datePrefix || c.collectionDate.startsWith(datePrefix)
     );
@@ -139,12 +130,8 @@ export const ReportsDashboardPage: React.FC = () => {
       )
     );
     const lorryNetIncome = round2(lorries.reduce((s, c) => s + Number(c.netAmount || 0), 0));
-    const lorryMeasuredLiters = round2(
-      lorries.reduce((s, c) => s + Number(c.lorryMeasuredLiters || 0), 0)
-    );
     const lorryDryKg = round2(lorries.reduce((s, c) => s + Number(c.dryRubberKg || 0), 0));
 
-    // Scrap income
     const scraps = db.scrapRecords.filter(
       (r) => !datePrefix || r.recordDate.startsWith(datePrefix)
     );
@@ -159,7 +146,6 @@ export const ReportsDashboardPage: React.FC = () => {
         .reduce((s, r) => s + Number(r.totalAmount || 0), 0)
     );
 
-    // Estate expenses by category
     const expenses = db.estateExpenses.filter(
       (e) => !datePrefix || e.expenseDate.startsWith(datePrefix)
     );
@@ -178,7 +164,6 @@ export const ReportsDashboardPage: React.FC = () => {
       expenses.reduce((s, e) => s + Number(e.amount || 0), 0)
     );
 
-    // Totals
     const totalNetIncome = round2(lorryNetIncome + scrapIncome);
     const totalAllExpenses = round2(totalLaborCost + otherExpensesTotal);
     const netProfit = round2(totalNetIncome - totalAllExpenses);
@@ -190,7 +175,6 @@ export const ReportsDashboardPage: React.FC = () => {
     return {
       tappedDays: tappedLogs.length,
       rainDays,
-      noTappingDays,
       totalTappedLiters,
       totalShifts,
       workerBaseWages,
@@ -198,11 +182,9 @@ export const ReportsDashboardPage: React.FC = () => {
       workerAdvances,
       totalLaborCost,
       netSalaryBalanceAfterAdvances,
-      lorryCount: lorries.length,
       lorryGrossIncome,
       lorryDeductions,
       lorryNetIncome,
-      lorryMeasuredLiters,
       lorryDryKg,
       scrapSoldKg,
       scrapIncome,
@@ -223,7 +205,6 @@ export const ReportsDashboardPage: React.FC = () => {
     datePrefix,
   ]);
 
-  // Per-worker payroll rows for selected month (when in monthly mode)
   const monthlyPayrollRows = useMemo(() => {
     if (scope !== 'monthly') return [];
     return calculateMonthlyPayroll(
@@ -235,21 +216,20 @@ export const ReportsDashboardPage: React.FC = () => {
     );
   }, [scope, selectedMonth, db.workers, db.dailyLogs, db.workerAdjustments, db.salaryPayments]);
 
-  // Multi-month comparison chart (up to 6 most recent months with activity)
-  const multiMonthChartData = useMemo(() => {
+  // Capsule Lime Vertical Bars Chart Data (Reference Screen 2 "Statistic" Style!)
+  const capsuleChartData = useMemo(() => {
     const activeMonths = availableMonths
       .filter((ym) => {
         return (
           db.dailyLogs.some((l) => l.logDate.startsWith(ym)) ||
           db.lorryCollections.some((c) => c.collectionDate.startsWith(ym)) ||
-          db.estateExpenses.some((e) => e.expenseDate.startsWith(ym)) ||
-          db.scrapRecords.some((s) => s.recordDate.startsWith(ym))
+          db.estateExpenses.some((e) => e.expenseDate.startsWith(ym))
         );
       })
-      .slice(0, 6)
+      .slice(0, 7)
       .reverse();
 
-    return activeMonths.map((ym) => {
+    const rows = activeMonths.map((ym) => {
       const f = calculateMonthlyFinancials(
         ym,
         db.dailyLogs,
@@ -259,12 +239,16 @@ export const ReportsDashboardPage: React.FC = () => {
         db.scrapRecords
       );
       return {
-        month: formatYearMonthLabel(ym, lang).replace(/^\d{4}\s*/, ''),
+        label: formatYearMonthLabel(ym, lang).replace(/^\d{4}\s*/, '').slice(0, 6),
         income: f.totalIncome,
         expenses: f.totalExpenses,
-        profit: f.netProfit,
+        profit: Math.max(0, f.netProfit),
+        rawProfit: f.netProfit,
       };
     });
+
+    const maxIncome = Math.max(...rows.map((r) => r.income), 1);
+    return rows.map((r) => ({ ...r, isPeak: r.income === maxIncome && r.income > 0 }));
   }, [
     availableMonths,
     db.dailyLogs,
@@ -275,19 +259,18 @@ export const ReportsDashboardPage: React.FC = () => {
     lang,
   ]);
 
-  // Expense breakdown pie data
   const expensePieData = useMemo(() => {
     const items: Array<{ name: string; value: number; color: string }> = [];
     if (report.workerBaseWages > 0) {
       items.push({
-        name: t(lang, 'සේවක මූලික වැටුප්', 'Base Salaries'),
+        name: t(lang, 'සේවක වැටුප්', 'Salaries'),
         value: report.workerBaseWages,
         color: EXPENSE_COLORS.salaries,
       });
     }
     if (report.workerBonuses > 0) {
       items.push({
-        name: t(lang, 'සේවක දීමනා', 'Bonuses'),
+        name: t(lang, 'දීමනා', 'Bonuses'),
         value: report.workerBonuses,
         color: EXPENSE_COLORS.bonuses,
       });
@@ -298,22 +281,12 @@ export const ReportsDashboardPage: React.FC = () => {
         items.push({
           name: EXPENSE_CATEGORY_LABELS[cat][lang],
           value: val,
-          color: EXPENSE_COLORS[cat] || '#64748b',
+          color: EXPENSE_COLORS[cat] || '#94a3b8',
         });
       }
     });
     return items;
   }, [report, lang]);
-
-  // Proportional allocation bar percentages
-  const allocationPcts = useMemo(() => {
-    const base = Math.max(report.totalNetIncome, report.totalAllExpenses, 1);
-    const salPct = Math.min(100, Math.round((report.totalLaborCost / base) * 100));
-    const othPct = Math.min(100 - salPct, Math.round((report.otherExpensesTotal / base) * 100));
-    const profPct =
-      report.netProfit > 0 ? Math.max(0, 100 - salPct - othPct) : 0;
-    return { salPct, othPct, profPct };
-  }, [report]);
 
   const estimatedWithTank =
     (scope === 'all' || selectedMonth === currentYM) && tank.currentLiters > 0
@@ -323,123 +296,97 @@ export const ReportsDashboardPage: React.FC = () => {
   const periodLabel =
     scope === 'monthly'
       ? formatYearMonthLabel(selectedMonth, lang)
-      : t(lang, 'සමස්ත වාර්තාව (All-Time)', 'All-Time Summary');
+      : t(lang, 'සමස්ත වාර්තාව', 'All-Time');
 
   const handleShareSummary = async () => {
     const summaryText = [
-      `🌿 *${db.settings.estateName} - සම්පූර්ණ ලාභ/වියදම් වාර්තාව*`,
+      `🌿 *${db.settings.estateName} - ලාභ/වියදම් වාර්තාව*`,
       `📅 කාලසීමාව: *${periodLabel}*`,
       `------------------------`,
-      `💧 කැපූ මුළු කිරි: ${report.totalTappedLiters} L (දින ${report.tappedDays} | වැසි දින ${report.rainDays})`,
-      `🚛 ශුද්ධ කිරි ආදායම: ${formatRs(report.lorryNetIncome)}`,
+      `💧 කැපූ කිරි: ${report.totalTappedLiters} L (දින ${report.tappedDays})`,
+      `🚛 කිරි ආදායම: ${formatRs(report.lorryNetIncome)}`,
       `📦 ඔට්ටපාලු ආදායම: ${formatRs(report.scrapIncome)}`,
       `💵 *මුළු ආදායම: ${formatRs(report.totalNetIncome)}*`,
       `------------------------`,
-      `👷 සේවක වැටුප් සහ දීමනා: -${formatRs(report.totalLaborCost)}`,
-      `   (දුන් අත්තිකාරම්: ${formatRs(report.workerAdvances)})`,
-      `🧾 වත්තේ වෙනත් වියදම්: -${formatRs(report.otherExpensesTotal)}`,
-      `📉 *මුළු වියදම: -${formatRs(report.totalAllExpenses)}*`,
+      `👷 සේවක වැටුප්: -${formatRs(report.totalLaborCost)}`,
+      `🧾 වෙනත් වියදම්: -${formatRs(report.otherExpensesTotal)}`,
       `------------------------`,
-      `💰 *පඩි සහ වියදම් ගියාට පසු ශුද්ධ ලාභය: ${formatRs(report.netProfit)}*`,
-      `📊 ලාභ ප්‍රතිශතය: ${report.profitMarginPct}% | ROI: ${report.roiPct}%`,
+      `💰 *ශුද්ධ ලාභය: ${formatRs(report.netProfit)}*`,
     ].join('\n');
 
     try {
       const canShare = await CapShare.canShare();
       if (canShare.value) {
-        await CapShare.share({
-          title: `${db.settings.estateName} - ${periodLabel}`,
-          text: summaryText,
-        });
+        await CapShare.share({ title: `${db.settings.estateName} - ${periodLabel}`, text: summaryText });
         return;
       }
     } catch {
-      // fallback to WhatsApp
+      // fallback
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(summaryText)}`, '_blank', 'noopener,noreferrer');
   };
 
   if (!isOwner) {
     return (
-      <div className="bg-white rounded-[26px] p-8 text-center space-y-3 border border-slate-100 shadow-xs">
-        <div className="w-14 h-14 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
-          <Lock className="w-7 h-7" />
+      <div className="bg-white rounded-[26px] p-8 text-center space-y-3 shadow-[0_2px_16px_rgba(0,0,0,0.03)]">
+        <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto">
+          <Lock className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-extrabold text-[#123d22]">
-          {t(lang, 'වතු හිමිකරු සඳහා පමණි', 'Estate Owner Access Only')}
+        <h2 className="text-base font-extrabold text-[#141a15]">
+          {t(lang, 'වතු හිමිකරු සඳහා පමණි', 'Owner Access Only')}
         </h2>
-        <p className="text-xs text-slate-500 max-w-sm mx-auto">
-          {t(
-            lang,
-            'සම්පූර්ණ මාසික ආදායම්, වියදම් සහ ශුද්ධ ලාභ වාර්තා බැලිය හැක්කේ වතු හිමිකරු (Owner) ගිණුමට පමණි.',
-            'Full profit & loss financial reports are visible only to the Estate Owner account.'
-          )}
-        </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#123d22] tracking-tight">
-            {t(lang, 'සම්පූර්ණ වාර්තා සහ ශුද්ධ ලාභය', 'Full P&L Reports Dashboard')}
-          </h1>
-          <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
-            {t(
-              lang,
-              'පඩි, අත්තිකාරම් සහ සියලු වියදම් ගියාට පසු මාසික ශුද්ධ ලාභය එකම තැනකින්',
-              'All-in-one income, salaries, expenses & net profit breakdown'
-            )}
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* Top Minimal Statistic Header (Reference Screen 2 Style) */}
+      <div className="flex items-center justify-between gap-2 no-print">
+        <h1 className="text-xl font-extrabold text-[#141a15] tracking-tight">
+          {t(lang, 'සම්පූර්ණ වාර්තා', 'Statistics & P&L')}
+        </h1>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleShareSummary}
-            className="px-3.5 py-2 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+            title={t(lang, 'WhatsApp යවන්න', 'Share')}
+            className="w-9 h-9 rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)] text-[#141a15] hover:bg-[#d8f59d] flex items-center justify-center cursor-pointer transition"
           >
-            <Share2 className="w-3.5 h-3.5" />
-            <span>{t(lang, 'WhatsApp වාර්තාව', 'Share')}</span>
+            <Share2 className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-[#123d22] font-extrabold text-xs inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            title={t(lang, 'මුද්‍රණය', 'Print')}
+            className="w-9 h-9 rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)] text-[#141a15] hover:bg-[#d8f59d] flex items-center justify-center cursor-pointer transition"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t(lang, 'මුද්‍රණය', 'Print')}</span>
+            <Printer className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Period Toggle Bar (Monthly vs All-Time) */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white p-2 rounded-full border border-slate-200/80 shadow-2xs no-print">
+      {/* Period Toggle Pill Bar */}
+      <div className="flex items-center justify-between gap-2 bg-white p-1.5 rounded-full shadow-[0_2px_14px_rgba(0,0,0,0.03)] no-print">
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setScope('monthly')}
             className={`px-4 py-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
-              scope === 'monthly'
-                ? 'bg-[#1e6637] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+              scope === 'monthly' ? 'bg-[#d8f59d] text-[#141a15]' : 'text-slate-500'
             }`}
           >
-            {t(lang, 'මාසික වාර්තාව', 'Monthly')}
+            {t(lang, 'මාසික', 'Monthly')}
           </button>
           <button
             type="button"
             onClick={() => setScope('all')}
             className={`px-4 py-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
-              scope === 'all'
-                ? 'bg-[#1e6637] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+              scope === 'all' ? 'bg-[#d8f59d] text-[#141a15]' : 'text-slate-500'
             }`}
           >
-            {t(lang, 'සමස්ත වාර්තාව', 'All-Time')}
+            {t(lang, 'සමස්ත', 'All-Time')}
           </button>
         </div>
 
@@ -447,7 +394,7 @@ export const ReportsDashboardPage: React.FC = () => {
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-3.5 py-2 rounded-full bg-[#eef8dc] text-[#11381e] font-extrabold text-xs outline-none cursor-pointer"
+            className="px-3.5 py-2 rounded-full bg-[#f6f7f6] font-extrabold text-xs text-[#141a15] outline-none cursor-pointer"
           >
             {availableMonths.map((ym) => (
               <option key={ym} value={ym}>
@@ -458,256 +405,202 @@ export const ReportsDashboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* HERO NET PROFIT CARD (After All Salaries & Expenses!) */}
-      <div className="bg-[#123d22] text-white rounded-[28px] p-5 sm:p-6 shadow-[0_12px_32px_rgba(17,60,33,0.2)] space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* HERO STATISTIC CARD (Reference Screen 2 "Calories 1250 Kcal" + Capsule Lime Bars!) */}
+      <div className="bg-white rounded-[28px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold bg-white/12 text-[#c4f06b] px-3 py-1 rounded-full">
-              {report.netProfit >= 0 ? (
-                <TrendingUp className="w-3.5 h-3.5" />
-              ) : (
-                <TrendingDown className="w-3.5 h-3.5 text-rose-300" />
-              )}
-              {periodLabel} •{' '}
+            <div className="text-xs font-semibold text-slate-400">
               {t(lang, 'පඩි සහ වියදම් ගියාට පසු ශුද්ධ ලාභය', 'Net Profit After All Costs')}
-            </span>
-
+            </div>
             <div
-              className={`text-3xl sm:text-4xl font-extrabold tracking-tight mt-2.5 ${
-                report.netProfit >= 0 ? 'text-[#c4f06b]' : 'text-rose-300'
+              className={`text-3xl sm:text-4xl font-extrabold tracking-tight mt-0.5 ${
+                report.netProfit >= 0 ? 'text-[#141a15]' : 'text-rose-600'
               }`}
             >
               {formatRs(report.netProfit)}
             </div>
+          </div>
 
+          <div className="text-right">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#d8f59d] text-[#141a15] text-xs font-extrabold">
+              ROI {report.roiPct}% • {report.profitMarginPct}%
+            </span>
             {estimatedWithTank !== null && (
-              <div className="mt-1.5 text-xs text-white/80 font-medium">
-                💧 {t(lang, 'ටැංකියේ දැනට ඇති කිරි', 'Including current tank')} (
-                {tank.currentLiters} L ≈ {formatRs(tank.estimatedGrossValue)}){' '}
-                {t(lang, 'සමඟ අනුමාන ලාභය:', '→ Est. Profit:')}{' '}
-                <strong className="text-[#c4f06b]">{formatRs(estimatedWithTank)}</strong>
+              <div className="text-[11px] font-semibold text-slate-500 mt-1">
+                {t(lang, 'ටැංකිය සමඟ:', 'With Tank:')}{' '}
+                <strong className="text-[#141a15]">{formatRs(estimatedWithTank)}</strong>
               </div>
             )}
           </div>
-
-          <div className="flex items-center gap-2">
-            <div className="bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2 text-center">
-              <div className="text-[10px] text-white/70 font-bold">
-                {t(lang, 'ලාභ ප්‍රතිශතය', 'Margin')}
-              </div>
-              <div className="text-base font-extrabold text-[#c4f06b]">
-                {report.profitMarginPct}%
-              </div>
-            </div>
-            <div className="bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2 text-center">
-              <div className="text-[10px] text-white/70 font-bold">ROI</div>
-              <div className="text-base font-extrabold text-white">{report.roiPct}%</div>
-            </div>
-          </div>
         </div>
 
-        {/* Visual Stacked Allocation Bar */}
-        <div className="space-y-1.5 pt-1">
-          <div className="w-full h-3 rounded-full bg-white/15 overflow-hidden flex">
-            <div
-              className="h-full bg-[#c4f06b] transition-all duration-500"
-              style={{ width: `${allocationPcts.profPct}%` }}
-            />
-            <div
-              className="h-full bg-amber-400 transition-all duration-500"
-              style={{ width: `${allocationPcts.salPct}%` }}
-            />
-            <div
-              className="h-full bg-rose-400 transition-all duration-500"
-              style={{ width: `${allocationPcts.othPct}%` }}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/80 font-semibold">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#c4f06b]" />
-              {t(lang, 'ශුද්ධ ලාභය', 'Net Profit')} ({allocationPcts.profPct}%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-              {t(lang, 'සේවක වැටුප්', 'Salaries')} ({allocationPcts.salPct}%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-              {t(lang, 'වෙනත් වියදම්', 'Other Costs')} ({allocationPcts.othPct}%)
-            </span>
-          </div>
+        {/* Capsule Lime Vertical Bar Chart with Soft Gray Tracks (Reference Screen 2 Exact Look!) */}
+        <div className="h-52 w-full pt-2">
+          {capsuleChartData.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-xs text-slate-400">
+              {t(lang, 'ප්‍රස්තාර පෙන්වීමට තවම දත්ත නොමැත', 'No monthly records yet')}
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={capsuleChartData}
+                margin={{ top: 8, right: 4, left: -16, bottom: 0 }}
+              >
+                <XAxis
+                  dataKey="label"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }}
+                />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                <Tooltip
+                  formatter={(val: number) => formatRs(val)}
+                  cursor={{ fill: 'transparent' }}
+                  contentStyle={{
+                    borderRadius: '16px',
+                    border: 'none',
+                    boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar
+                  dataKey="income"
+                  name={t(lang, 'ආදායම', 'Income')}
+                  radius={[10, 10, 10, 10]}
+                  barSize={18}
+                  background={{ fill: '#f3f4f3', radius: 10 }}
+                >
+                  {capsuleChartData.map((entry, idx) => (
+                    <Cell key={idx} fill={entry.isPeak ? '#86d630' : '#cef09e'} />
+                  ))}
+                </Bar>
+                <Bar
+                  dataKey="expenses"
+                  name={t(lang, 'මුළු වියදම', 'Expenses')}
+                  fill="#141a15"
+                  radius={[10, 10, 10, 10]}
+                  barSize={12}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
 
-      {/* 2x2 Executive Financial KPI Cards */}
+      {/* 2x2 Minimal Financial Stat Cards (Reference Screen 2 Bottom Grid Style) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
-          <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-bold text-slate-500">
-              {t(lang, 'මුළු ආදායම', 'Total Income')}
-            </span>
-            <div className="w-8 h-8 rounded-full bg-[#e6f7ec] text-[#1e6637] flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-[24px] p-4 shadow-[0_2px_16px_rgba(0,0,0,0.03)] min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-[#eef8dc] text-[#67b824] flex items-center justify-center shrink-0">
               <Droplets className="w-4 h-4" />
             </div>
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              {t(lang, 'මුළු ආදායම', 'Total Income')}
+            </span>
           </div>
-          <div className="text-lg sm:text-2xl font-extrabold text-[#123d22] mt-2 truncate">
+          <div className="text-lg sm:text-xl font-extrabold text-[#141a15] mt-3 truncate">
             {formatRs(report.totalNetIncome)}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-bold text-[#1e6637] mt-1 truncate">
-            {t(lang, `කිරි: ${formatRs(report.lorryNetIncome)}`, `Latex: ${formatRs(report.lorryNetIncome)}`)}
-          </div>
         </div>
 
-        <div className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
-          <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-bold text-slate-500">
-              {t(lang, 'සේවක වැටුප්', 'Total Salaries')}
-            </span>
-            <div className="w-8 h-8 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-[24px] p-4 shadow-[0_2px_16px_rgba(0,0,0,0.03)] min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </div>
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              {t(lang, 'සේවක වැටුප්', 'Salaries')}
+            </span>
           </div>
-          <div className="text-lg sm:text-2xl font-extrabold text-[#123d22] mt-2 truncate">
+          <div className="text-lg sm:text-xl font-extrabold text-[#141a15] mt-3 truncate">
             {formatRs(report.totalLaborCost)}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-bold text-amber-700 mt-1 truncate">
-            {t(
-              lang,
-              `වැඩ මුර ${report.totalShifts} • අත්තිකාරම් ${formatRs(report.workerAdvances)}`,
-              `${report.totalShifts} shifts • Adv ${formatRs(report.workerAdvances)}`
-            )}
-          </div>
         </div>
 
-        <div className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
-          <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-bold text-slate-500">
-              {t(lang, 'වත්තේ වෙනත් වියදම්', 'Other Expenses')}
-            </span>
-            <div className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-[24px] p-4 shadow-[0_2px_16px_rgba(0,0,0,0.03)] min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
               <Receipt className="w-4 h-4" />
             </div>
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              {t(lang, 'වෙනත් වියදම්', 'Other Costs')}
+            </span>
           </div>
-          <div className="text-lg sm:text-2xl font-extrabold text-[#123d22] mt-2 truncate">
+          <div className="text-lg sm:text-xl font-extrabold text-[#141a15] mt-3 truncate">
             {formatRs(report.otherExpensesTotal)}
-          </div>
-          <div className="text-[10px] sm:text-[11px] font-bold text-rose-600 mt-1 truncate">
-            {t(
-              lang,
-              `ලොරි අඩුකිරීම්: ${formatRs(report.lorryDeductions)}`,
-              `Lorry ded: ${formatRs(report.lorryDeductions)}`
-            )}
           </div>
         </div>
 
-        <div className="bg-white rounded-[24px] p-4 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
-          <div className="flex items-start justify-between gap-1">
-            <span className="text-xs font-bold text-slate-500">
-              {t(lang, 'මුළු වියදම', 'Total Expenses')}
-            </span>
-            <div className="w-8 h-8 rounded-full bg-[#efeaff] text-violet-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-[24px] p-4 shadow-[0_2px_16px_rgba(0,0,0,0.03)] min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-violet-50 text-violet-500 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </div>
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              {t(lang, 'මුළු වියදම', 'Total Costs')}
+            </span>
           </div>
-          <div className="text-lg sm:text-2xl font-extrabold text-rose-700 mt-2 truncate">
+          <div className="text-lg sm:text-xl font-extrabold text-rose-600 mt-3 truncate">
             {formatRs(report.totalAllExpenses)}
-          </div>
-          <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 mt-1 truncate">
-            {t(lang, 'වැටුප් + වත්තේ වියදම්', 'Salaries + Estate Costs')}
           </div>
         </div>
       </div>
 
-      {/* COMPLETE PROFIT & LOSS STATEMENT (Full P&L Ledger) */}
-      <div className="bg-white rounded-[26px] p-4 sm:p-6 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="font-extrabold text-base sm:text-lg text-[#123d22]">
-              {t(lang, 'සම්පූර්ණ ආදායම් හා වියදම් වාර්තාව (P&L Statement)', 'Complete Profit & Loss Statement')}
-            </h2>
-            <p className="text-[11px] text-slate-500">{periodLabel}</p>
-          </div>
-          <span className="px-3 py-1 rounded-full bg-[#eef8dc] text-[#174d29] text-[11px] font-extrabold">
-            {t(lang, `කැපූ දින ${report.tappedDays} | වැසි ${report.rainDays}`, `${report.tappedDays} Tapped | ${report.rainDays} Rain`)}
-          </span>
+      {/* Complete Profit & Loss Breakdown Ledger */}
+      <div className="bg-white rounded-[28px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-extrabold text-base text-[#141a15]">
+            {t(lang, 'ආදායම් සහ වියදම් විස්තරය', 'Profit & Loss Ledger')}
+          </h2>
+          <span className="text-xs font-bold text-slate-400">{periodLabel}</span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* INCOME SECTION */}
-          <div className="bg-[#f8faf7] rounded-2xl p-4 space-y-2.5 text-xs sm:text-sm">
-            <div className="font-extrabold text-[#1e6637] uppercase tracking-wide text-xs border-b border-slate-200 pb-2">
-              1. {t(lang, 'ආදායම් විස්තරය (INCOME)', 'INCOME BREAKDOWN')}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs sm:text-sm">
+          {/* Income */}
+          <div className="bg-[#f6f7f6] rounded-2xl p-4 space-y-2">
+            <div className="text-xs font-extrabold text-[#5ea81e] uppercase">
+              {t(lang, 'ආදායම් (Income)', 'Income')}
             </div>
-
             <div className="flex justify-between">
               <span className="text-slate-600">
-                {t(
-                  lang,
-                  `රබර් කිරි දළ ආදායම (${report.lorryDryKg} Dry kg)`,
-                  `Gross Latex Income (${report.lorryDryKg} Dry kg)`
-                )}
+                {t(lang, `රබර් කිරි දළ (${report.lorryDryKg} kg)`, `Gross Latex (${report.lorryDryKg} kg)`)}
               </span>
-              <span className="font-bold text-slate-900">{formatRs(report.lorryGrossIncome)}</span>
+              <span className="font-bold">{formatRs(report.lorryGrossIncome)}</span>
             </div>
-
             <div className="flex justify-between text-rose-600">
-              <span>{t(lang, 'ලොරි බිලේ අඩුකිරීම් (ඇමෝනියා/ප්‍රවාහන)', 'Lorry Bill Deductions')}</span>
+              <span>{t(lang, 'ලොරි අඩුකිරීම්', 'Lorry Deductions')}</span>
               <span className="font-bold">-{formatRs(report.lorryDeductions)}</span>
             </div>
-
-            <div className="flex justify-between border-t border-dashed border-slate-200 pt-2">
-              <span className="font-bold text-slate-800">
-                {t(lang, 'ශුද්ධ රබර් කිරි ආදායම', 'Net Latex Payout')}
-              </span>
-              <span className="font-extrabold text-[#1e6637]">{formatRs(report.lorryNetIncome)}</span>
-            </div>
-
             <div className="flex justify-between">
               <span className="text-slate-600">
-                {t(
-                  lang,
-                  `ඔට්ටපාලු විකුණුම් ආදායම (${report.scrapSoldKg} kg)`,
-                  `Scrap Rubber Sales (${report.scrapSoldKg} kg)`
-                )}
+                {t(lang, `ඔට්ටපාලු (${report.scrapSoldKg} kg)`, `Scrap (${report.scrapSoldKg} kg)`)}
               </span>
-              <span className="font-extrabold text-[#1e6637]">+{formatRs(report.scrapIncome)}</span>
+              <span className="font-bold">+{formatRs(report.scrapIncome)}</span>
             </div>
-
-            <div className="flex justify-between border-t-2 border-[#1e6637] pt-2.5 text-sm sm:text-base font-extrabold text-[#123d22]">
-              <span>{t(lang, 'මුළු ආදායම (Total Income)', 'Total Net Income')}</span>
+            <div className="flex justify-between border-t border-slate-200 pt-2 font-extrabold text-[#141a15]">
+              <span>{t(lang, 'මුළු ආදායම', 'Total Income')}</span>
               <span>{formatRs(report.totalNetIncome)}</span>
             </div>
           </div>
 
-          {/* EXPENSES SECTION */}
-          <div className="bg-[#f8faf7] rounded-2xl p-4 space-y-2.5 text-xs sm:text-sm">
-            <div className="font-extrabold text-rose-700 uppercase tracking-wide text-xs border-b border-slate-200 pb-2">
-              2. {t(lang, 'වියදම් විස්තරය (EXPENSES)', 'EXPENSES BREAKDOWN')}
+          {/* Expenses */}
+          <div className="bg-[#f6f7f6] rounded-2xl p-4 space-y-2">
+            <div className="text-xs font-extrabold text-rose-600 uppercase">
+              {t(lang, 'වියදම් (Expenses)', 'Expenses')}
             </div>
-
             <div className="flex justify-between">
               <span className="text-slate-600">
-                {t(
-                  lang,
-                  `සේවක මූලික වැටුප් (වැඩ මුර ${report.totalShifts})`,
-                  `Worker Base Wages (${report.totalShifts} shifts)`
-                )}
+                {t(lang, `සේවක වැටුප් (මුර ${report.totalShifts})`, `Base Wages (${report.totalShifts})`)}
               </span>
-              <span className="font-bold text-slate-900">{formatRs(report.workerBaseWages)}</span>
+              <span className="font-bold">{formatRs(report.workerBaseWages)}</span>
             </div>
-
             <div className="flex justify-between">
-              <span className="text-slate-600">
-                {t(lang, 'සේවක අමතර දීමනා (Bonuses)', 'Worker Bonuses')}
-              </span>
-              <span className="font-bold text-slate-900">{formatRs(report.workerBonuses)}</span>
+              <span className="text-slate-600">{t(lang, 'සේවක දීමනා', 'Bonuses')}</span>
+              <span className="font-bold">{formatRs(report.workerBonuses)}</span>
             </div>
-
-            <div className="text-[11px] bg-amber-50 text-amber-800 px-3 py-1.5 rounded-xl font-semibold">
-              💡 {t(lang, 'මෙයින් දැනට දුන් අත්තිකාරම්:', 'Advances already paid:')}{' '}
-              <strong>{formatRs(report.workerAdvances)}</strong> •{' '}
-              {t(lang, 'අතට ගෙවීමට ඉතිරි පඩිය:', 'Balance due:')}{' '}
-              <strong>{formatRs(report.netSalaryBalanceAfterAdvances)}</strong>
+            <div className="text-[11px] text-slate-500">
+              ({t(lang, 'දුන් අත්තිකාරම්:', 'Advances paid:')} {formatRs(report.workerAdvances)} •{' '}
+              {t(lang, 'ඉතිරි පඩිය:', 'Balance:')} {formatRs(report.netSalaryBalanceAfterAdvances)})
             </div>
 
             {(Object.keys(report.byCategory) as ExpenseCategory[]).map((cat) => {
@@ -716,123 +609,45 @@ export const ReportsDashboardPage: React.FC = () => {
               return (
                 <div key={cat} className="flex justify-between">
                   <span className="text-slate-600">{EXPENSE_CATEGORY_LABELS[cat][lang]}</span>
-                  <span className="font-bold text-slate-900">{formatRs(val)}</span>
+                  <span className="font-bold">{formatRs(val)}</span>
                 </div>
               );
             })}
 
-            {report.otherExpensesTotal === 0 && (
-              <div className="flex justify-between text-slate-400">
-                <span>{t(lang, 'වත්තේ වෙනත් වියදම්', 'Other Estate Expenses')}</span>
-                <span>{formatRs(0)}</span>
-              </div>
-            )}
-
-            <div className="flex justify-between border-t-2 border-rose-600 pt-2.5 text-sm sm:text-base font-extrabold text-rose-700">
-              <span>{t(lang, 'මුළු වියදම් එකතුව', 'Total All Expenses')}</span>
+            <div className="flex justify-between border-t border-slate-200 pt-2 font-extrabold text-rose-600">
+              <span>{t(lang, 'මුළු වියදම', 'Total Expenses')}</span>
               <span>-{formatRs(report.totalAllExpenses)}</span>
             </div>
           </div>
         </div>
 
-        {/* Bottom Net Profit Summary Bar */}
+        {/* Clean Soft Lime Bottom Line */}
         <div
-          className={`rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 ${
-            report.netProfit >= 0
-              ? 'bg-gradient-to-r from-[#d6f594] to-[#b8e85d] text-[#11381e]'
-              : 'bg-rose-50 border border-rose-200 text-rose-900'
+          className={`rounded-2xl p-4 flex items-center justify-between ${
+            report.netProfit >= 0 ? 'bg-[#d8f59d] text-[#141a15]' : 'bg-rose-50 text-rose-800'
           }`}
         >
-          <div className="font-extrabold text-sm sm:text-base">
-            {t(
-              lang,
-              'අවසන් ශුද්ධ ලාභය (මුළු ආදායම − මුළු වියදම)',
-              'Final Net Profit (Total Income − Total Expenses)'
-            )}
-          </div>
-          <div className="text-xl sm:text-2xl font-extrabold">{formatRs(report.netProfit)}</div>
+          <span className="font-extrabold text-sm">
+            {t(lang, 'අවසන් ශුද්ධ ලාභය', 'Final Net Profit')}
+          </span>
+          <span className="text-xl font-extrabold">{formatRs(report.netProfit)}</span>
         </div>
       </div>
 
-      {/* VISUAL CHARTS ROW: Multi-Month Profit Trend + Expense Breakdown Donut */}
+      {/* Expense Donut + Worker Salary Status */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Multi-Month Comparison Bar Chart */}
-        <div className="lg:col-span-7 bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
-          <div className="flex items-center gap-2 mb-3">
-            <BarChart3 className="w-4 h-4 text-[#1e6637]" />
-            <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
-              {t(lang, 'මාසයෙන් මාසය ආදායම්, වියදම් සහ ලාභය', 'Monthly Income, Expenses & Profit')}
-            </h3>
-          </div>
-
-          <div className="h-60 w-full">
-            {multiMonthChartData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                {t(lang, 'ප්‍රස්තාර පෙන්වීමට තවම දත්ත නොමැත', 'No monthly data yet')}
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={multiMonthChartData}
-                  margin={{ top: 8, right: 6, left: -10, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2ee" />
-                  <XAxis
-                    dataKey="month"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fontWeight: 700 }}
-                  />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
-                  <Tooltip
-                    formatter={(val: number) => formatRs(val)}
-                    contentStyle={{
-                      borderRadius: '16px',
-                      border: '1px solid #e2e8f0',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  <Bar
-                    dataKey="income"
-                    name={t(lang, 'ආදායම', 'Income')}
-                    fill="#1e6637"
-                    radius={[6, 6, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="expenses"
-                    name={t(lang, 'වියදම', 'Expenses')}
-                    fill="#f59e0b"
-                    radius={[6, 6, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="profit"
-                    name={t(lang, 'ශුද්ධ ලාභය', 'Net Profit')}
-                    fill="#84cc16"
-                    radius={[6, 6, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        {/* Expense Breakdown Donut */}
-        <div className="lg:col-span-5 bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100">
-          <div className="flex items-center gap-2 mb-2">
-            <PieIcon className="w-4 h-4 text-[#1e6637]" />
-            <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
-              {t(lang, 'වියදම් බෙදී යන ආකාරය', 'Where Expenses Go')}
-            </h3>
-          </div>
+        <div className="lg:col-span-5 bg-white rounded-[28px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-3">
+          <h3 className="font-extrabold text-sm text-[#141a15]">
+            {t(lang, 'වියදම් බෙදී යන ආකාරය', 'Expense Breakdown')}
+          </h3>
 
           {expensePieData.length === 0 ? (
-            <div className="h-56 flex items-center justify-center text-xs text-slate-400">
-              {t(lang, 'මෙම කාලසීමාවේ වියදම් නොමැත', 'No expenses recorded in this period')}
+            <div className="h-44 flex items-center justify-center text-xs text-slate-400">
+              {t(lang, 'වියදම් නොමැත', 'No expenses')}
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="h-44 w-full">
+            <>
+              <div className="h-40 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -841,8 +656,8 @@ export const ReportsDashboardPage: React.FC = () => {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={42}
-                      outerRadius={68}
+                      innerRadius={40}
+                      outerRadius={64}
                       paddingAngle={3}
                     >
                       {expensePieData.map((entry, idx) => (
@@ -853,81 +668,78 @@ export const ReportsDashboardPage: React.FC = () => {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-
               <div className="space-y-1.5 text-xs">
-                {expensePieData.map((item, idx) => {
-                  const pct =
-                    report.totalAllExpenses > 0
-                      ? Math.round((item.value / report.totalAllExpenses) * 100)
-                      : 0;
-                  return (
-                    <div key={idx} className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: item.color }}
-                        />
-                        <span className="font-semibold text-slate-700 truncate">{item.name}</span>
-                      </span>
-                      <span className="font-extrabold text-[#123d22] shrink-0">
-                        {formatRs(item.value)}{' '}
-                        <span className="text-[10px] text-slate-400">({pct}%)</span>
-                      </span>
-                    </div>
-                  );
-                })}
+                {expensePieData.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="text-slate-600 truncate">{item.name}</span>
+                    </span>
+                    <span className="font-extrabold text-[#141a15] shrink-0">
+                      {formatRs(item.value)}
+                    </span>
+                  </div>
+                ))}
               </div>
-            </div>
+            </>
           )}
         </div>
-      </div>
 
-      {/* Per-Worker Salary Settlement Summary (Monthly Mode) */}
-      {scope === 'monthly' && monthlyPayrollRows.length > 0 && (
-        <div className="bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(17,60,33,0.04)] border border-slate-100 space-y-3">
-          <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
-            {formatYearMonthLabel(selectedMonth, lang)} —{' '}
-            {t(lang, 'සේවක වැටුප් සාරාංශය', 'Worker Salary Summary')}
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {monthlyPayrollRows.map((row) => (
-              <div
-                key={row.worker.id}
-                className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#f8faf7] border border-slate-100 text-xs"
-              >
-                <div className="min-w-0">
-                  <div className="font-extrabold text-[#123d22] truncate">{row.worker.name}</div>
-                  <div className="text-[11px] text-slate-500">
-                    {t(lang, `දින ${row.daysWorked}`, `${row.daysWorked} days`)} •{' '}
-                    {t(lang, 'අත්තිකාරම්:', 'Adv:')} {formatRs(row.totalAdvances)}
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="font-extrabold text-sm text-[#123d22]">
-                    {formatRs(row.netPayable)}
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-0.5 text-[10px] font-extrabold ${
-                      row.isPaid ? 'text-[#1e6637]' : 'text-amber-700'
-                    }`}
-                  >
-                    {row.isPaid ? (
-                      <>
-                        <CheckCircle2 className="w-3 h-3" /> {t(lang, 'ගෙවා ඇත', 'Paid')}
-                      </>
-                    ) : (
-                      <>
-                        <Clock className="w-3 h-3" /> {t(lang, 'ගෙවීමට ඇත', 'Unpaid')}
-                      </>
-                    )}
-                  </span>
-                </div>
+        {scope === 'monthly' && (
+          <div className="lg:col-span-7 bg-white rounded-[28px] p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-3">
+            <h3 className="font-extrabold text-sm text-[#141a15]">
+              {t(lang, 'සේවක වැටුප් තත්ත්වය', 'Worker Salary Status')}
+            </h3>
+            {monthlyPayrollRows.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                {t(lang, 'සේවකයින් එක් කර නැත', 'No workers added yet')}
               </div>
-            ))}
+            ) : (
+              <div className="space-y-2">
+                {monthlyPayrollRows.map((row) => (
+                  <div
+                    key={row.worker.id}
+                    className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#f6f7f6] text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-[#141a15] truncate">
+                        {row.worker.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {t(lang, `දින ${row.daysWorked}`, `${row.daysWorked}d`)} •{' '}
+                        {t(lang, 'අත්තිකාරම්:', 'Adv:')} {formatRs(row.totalAdvances)}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-extrabold text-sm text-[#141a15]">
+                        {formatRs(row.netPayable)}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-0.5 text-[10px] font-bold ${
+                          row.isPaid ? 'text-[#5ea81e]' : 'text-amber-600'
+                        }`}
+                      >
+                        {row.isPaid ? (
+                          <>
+                            <CheckCircle2 className="w-3 h-3" /> {t(lang, 'ගෙවා ඇත', 'Paid')}
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="w-3 h-3" /> {t(lang, 'ගෙවීමට', 'Due')}
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
