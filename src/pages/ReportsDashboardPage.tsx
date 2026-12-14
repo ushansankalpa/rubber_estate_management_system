@@ -178,10 +178,18 @@ export const ReportsDashboardPage: React.FC = () => {
     const roiPct =
       totalAllExpenses > 0 ? round2((netProfit / totalAllExpenses) * 100) : 0;
 
+    // Calculated income directly from daily collected latex liters (L * defaultFactor * defaultRate)
+    const calcDailyDryKg = round2(totalTappedLiters * db.settings.defaultFactor);
+    const calcDailyLatexIncome = round2(calcDailyDryKg * db.settings.defaultRatePerKg);
+    const calcDailyEstProfit = round2(calcDailyLatexIncome + scrapIncome - totalAllExpenses);
+
     return {
       tappedDays: tappedLogs.length,
       rainDays,
       totalTappedLiters,
+      calcDailyDryKg,
+      calcDailyLatexIncome,
+      calcDailyEstProfit,
       totalShifts,
       workerBaseWages,
       workerBonuses,
@@ -210,6 +218,8 @@ export const ReportsDashboardPage: React.FC = () => {
     db.lorryCollections,
     db.scrapRecords,
     db.estateExpenses,
+    db.settings.defaultFactor,
+    db.settings.defaultRatePerKg,
     datePrefix,
   ]);
 
@@ -439,6 +449,41 @@ export const ReportsDashboardPage: React.FC = () => {
                 <strong className="text-[#141a15]">{formatRs(estimatedWithTank)}</strong>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Calculated Income from Daily Collected Latex Strip */}
+        <div className="grid grid-cols-2 gap-2.5 bg-[#f6f7f6] p-3 rounded-2xl text-xs">
+          <div>
+            <div className="text-[10px] font-bold text-slate-400">
+              {t(
+                lang,
+                `දිනපතා ගෙනා කිරි (${report.totalTappedLiters}L) ගණනය කළ ආදායම`,
+                `Calculated Daily Latex Income (${report.totalTappedLiters}L)`
+              )}
+            </div>
+            <div className="text-base font-extrabold text-[#141a15] mt-0.5">
+              {formatRs(report.calcDailyLatexIncome)}
+            </div>
+            <div className="text-[10px] text-slate-500">
+              {report.calcDailyDryKg} kg × රු. {db.settings.defaultRatePerKg}
+            </div>
+          </div>
+
+          <div className="bg-[#eef8dc] rounded-xl p-2.5">
+            <div className="text-[10px] font-bold text-[#2d401c]">
+              {t(lang, 'ගණනය කළ අනුමාන ශුද්ධ ලාභය', 'Calculated Est. Net Profit')}
+            </div>
+            <div
+              className={`text-base font-extrabold mt-0.5 ${
+                report.calcDailyEstProfit >= 0 ? 'text-[#141a15]' : 'text-rose-600'
+              }`}
+            >
+              {formatRs(report.calcDailyEstProfit)}
+            </div>
+            <div className="text-[10px] text-[#2d401c]/75">
+              {t(lang, 'පඩි සහ වියදම් අඩු කළ පසු', 'After salaries & expenses')}
+            </div>
           </div>
         </div>
 

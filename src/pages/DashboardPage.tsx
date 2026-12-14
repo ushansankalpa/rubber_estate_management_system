@@ -28,6 +28,7 @@ import {
   formatRs,
   getCurrentYearMonth,
   getTodayISO,
+  round2,
 } from '../utils/calculations';
 
 interface DashboardPageProps {
@@ -92,6 +93,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       db.estateExpenses,
       db.scrapRecords,
     ]
+  );
+
+  const calculatedDryKg = round2(
+    financials.totalTappedLiters * db.settings.defaultFactor
+  );
+  const calculatedLatexIncome = round2(
+    calculatedDryKg * db.settings.defaultRatePerKg
+  );
+  const calculatedEstNetProfit = round2(
+    calculatedLatexIncome + financials.scrapIncome - financials.totalExpenses
   );
 
   const weekStrip = useMemo(() => {
@@ -252,6 +263,49 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           </div>
         )}
       </div>
+
+      {/* 3b. Calculated Income from Daily Latex So Far (Live Estimate Before Lorry Payout) */}
+      {isOwner && (
+        <div
+          onClick={() => onNavigate('reports')}
+          className="bg-white rounded-[24px] p-4 shadow-[0_2px_16px_rgba(0,0,0,0.03)] cursor-pointer hover:shadow-md transition space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-slate-400">
+                {t(
+                  lang,
+                  'දිනපතා ගෙනා කිරි වලින් මෙතෙක් ගණනය කළ ආදායම',
+                  'Calculated Income from Daily Latex So Far'
+                )}
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold text-[#141a15] mt-0.5">
+                {formatRs(calculatedLatexIncome)}
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-[#d8f59d] text-[#141a15] text-[11px] font-extrabold shrink-0">
+              {calculatedDryKg} kg @ {db.settings.defaultRatePerKg}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+            <div className="bg-[#f6f7f6] rounded-xl px-3 py-2">
+              <span className="text-[10px] font-semibold text-slate-400 block">
+                {t(lang, 'මෙතෙක් මුළු වියදම (පඩි+වියදම්)', 'Costs So Far (Pay+Exp)')}
+              </span>
+              <strong className="text-[#141a15]">{formatRs(financials.totalExpenses)}</strong>
+            </div>
+            <div className="bg-[#eef8dc] rounded-xl px-3 py-2">
+              <span className="text-[10px] font-semibold text-[#2d401c] block">
+                {t(lang, 'ගණනය කළ අනුමාන ලාභය', 'Calculated Est. Profit')}
+              </span>
+              <strong className={calculatedEstNetProfit >= 0 ? 'text-[#141a15]' : 'text-rose-600'}>
+                {formatRs(calculatedEstNetProfit)}
+              </strong>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 4. Minimalist Week Calendar Strip Card (Reference Screen 1 "August 2025") */}
       <div className="bg-white rounded-[26px] p-4 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-3">

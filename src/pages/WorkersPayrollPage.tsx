@@ -13,6 +13,9 @@ import {
   HandCoins,
   Award,
   Copy,
+  CalendarDays,
+  History,
+  Banknote,
 } from 'lucide-react';
 import { useEstate } from '../context/EstateContext';
 import {
@@ -26,11 +29,12 @@ import {
   formatRs,
   getCurrentYearMonth,
   getTodayISO,
+  round2,
   WorkerMonthlyPayrollRow,
 } from '../utils/calculations';
 import { AdjustmentType, Worker } from '../types/estate';
 
-type SubView = 'payroll' | 'adjustments' | 'grid';
+type SubView = 'payroll' | 'adjustments' | 'grid' | 'history';
 
 export const WorkersPayrollPage: React.FC = () => {
   const {
@@ -48,8 +52,9 @@ export const WorkersPayrollPage: React.FC = () => {
 
   const availableMonths = useMemo(() => {
     const extra = db.dailyLogs.map((l) => l.logDate.slice(0, 7));
-    return getAvailableMonths(extra);
-  }, [db.dailyLogs]);
+    const fromPay = db.salaryPayments.map((p) => p.yearMonth);
+    return getAvailableMonths([...extra, ...fromPay]);
+  }, [db.dailyLogs, db.salaryPayments]);
 
   const [selectedMonth, setSelectedMonth] = useState<string>(
     availableMonths.includes(getCurrentYearMonth()) ? getCurrentYearMonth() : availableMonths[0]
@@ -71,6 +76,12 @@ export const WorkersPayrollPage: React.FC = () => {
   const [wRate, setWRate] = useState(String(db.settings.defaultDailyWage || 1500));
   const [wNotes, setWNotes] = useState('');
   const [wActive, setWActive] = useState(true);
+
+  // Payment Confirmation Modal
+  const [payingRow, setPayingRow] = useState<WorkerMonthlyPayrollRow | null>(null);
+  const [payAmount, setPayAmount] = useState<string>('');
+  const [payDate, setPayDate] = useState<string>(getTodayISO());
+  const [payNote, setPayNote] = useState<string>('');
 
   // Payslip modal
   const [payslipRow, setPayslipRow] = useState<WorkerMonthlyPayrollRow | null>(null);
@@ -109,15 +120,66 @@ export const WorkersPayrollPage: React.FC = () => {
 
   const totals = useMemo(() => {
     return payrollRows.reduce(
-      (acc, r) => ({
-        basePay: acc.basePay + r.basePay,
-        bonus: acc.bonus + r.totalBonus,
-        advances: acc.advances + r.totalAdvances,
-        netPayable: acc.netPayable + r.netPayable,
-      }),
-      { basePay: 0, bonus: 0, advances: 0, netPayable: 0 }
+      (acc, r) => {
+        const paidAmt = r.isPaid
+          ? Number(r.paymentRecord?.paidAmount ?? r.netPayable)
+          : 0;
+        const unpaidAmt = r.isPaid ? 0 : Math.max(0, r.netPayable);
+        return {
+          totalDaysWorked: acc.totalDaysWorked + r.daysWorked,
+          basePay: round2(acc.basePay + r.basePay),
+          bonus: round2(acc.bonus + r.totalBonus),
+          advances: round2(acc.advances + r.totalAdvances),
+          netPayable: round2(acc.netPayable + r.netPayable),
+          paidTotal: round2(acc.paidTotal + paidAmt),
+          unpaidTotal: round2(acc.unpaidTotal + unpaidAmt),
+          paidWorkersCount: acc.paidWorkersCount + (r.isPaid ? 1 : 0),
+          activePayableWorkers: acc.activePayableWorkers + (r.daysWorked > 0 || r.netPayable > 0 ? 1 : 0),
+        };
+      },
+      {
+        totalDaysWorked: 0,
+        basePay: 0,
+        bonus: 0,
+        advances: 0,
+        netPayable: 0,
+        paidTotal: 0,
+        unpaidTotal: 0,
+        paidWorkersCount: 0,
+        activePayableWorkers: 0,
+      }
     );
   }, [payrollRows]);
+
+  // All-time worker stats & payment history
+  const lifetimeStats = useMemo(() => {
+    return db.workers.map((w) => {
+      let totalDays = 0;
+      for (const log of db.dailyLogs) {
+        if (log.status === 'tapped' && log.attendance.some((a) => a.workerId === w.id)) {
+          totalDays += 1;
+        }
+      }
+      const paidRecords = db.salaryPayments.filter(
+        (p) => p.workerId === w.id && p.status === 'paid'
+      );
+      const totalPaidAllTime = round2(
+        paidRecords.reduce((s, p) => s + Number(p.paidAmount || 0), 0)
+      );
+      return {
+        worker: w,
+        totalDays,
+        monthsPaid: paidRecords.length,
+        totalPaidAllTime,
+      };
+    });
+  }, [db.workers, db.dailyLogs, db.salaryPayments]);
+
+  const paidHistoryList = useMemo(() => {
+    return [...db.salaryPayments]
+      .filter((p) => p.status === 'paid')
+      .sort((a, b) => (b.paidDate || b.yearMonth).localeCompare(a.paidDate || a.yearMonth));
+  }, [db.salaryPayments]);
 
   const handleAddAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,8 +238,41 @@ export const WorkersPayrollPage: React.FC = () => {
     setShowWorkerForm(false);
   };
 
-  const toggleSalaryPaid = async (row: WorkerMonthlyPayrollRow) => {
-    const nextStatus = row.isPaid ? 'unpaid' : 'paid';
+  const openPayModal = (row: WorkerMonthlyPayrollRow) => {
+    setPayingRow(row);
+    setPayAmount(String(Math.max(0, row.netPayable)));
+    setPayDate(getTodayISO());
+    setPayNote(t(lang, 'මුදලින් ගෙවන ලදී (Cash)', 'Paid in Cash'));
+  };
+
+  const confirmMarkPaid = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingRow) return;
+    await markSalaryPaid({
+      id: payingRow.paymentRecord?.id,
+      workerId: payingRow.worker.id,
+      yearMonth: payingRow.yearMonth,
+      daysWorked: payingRow.daysWorked,
+      basePay: payingRow.basePay,
+      totalBonus: payingRow.totalBonus,
+      totalAdvances: payingRow.totalAdvances,
+      netPayable: payingRow.netPayable,
+      paidAmount: Number(payAmount) || 0,
+      paidDate: payDate,
+      status: 'paid',
+      notes: payNote.trim(),
+    });
+    setPayingRow(null);
+  };
+
+  const undoSalaryPaid = async (row: WorkerMonthlyPayrollRow) => {
+    if (
+      !window.confirm(
+        t(lang, 'මෙම වැටුප් ගෙවීම අවලංගු කරන්නද?', 'Mark this salary back as Unpaid?')
+      )
+    ) {
+      return;
+    }
     await markSalaryPaid({
       id: row.paymentRecord?.id,
       workerId: row.worker.id,
@@ -187,9 +282,9 @@ export const WorkersPayrollPage: React.FC = () => {
       totalBonus: row.totalBonus,
       totalAdvances: row.totalAdvances,
       netPayable: row.netPayable,
-      paidAmount: nextStatus === 'paid' ? Math.max(0, row.netPayable) : 0,
+      paidAmount: 0,
       paidDate: getTodayISO(),
-      status: nextStatus,
+      status: 'unpaid',
       notes: '',
     });
   };
@@ -209,6 +304,9 @@ export const WorkersPayrollPage: React.FC = () => {
       row.totalAdvances > 0 ? `➖ අත්තිකාරම් අඩුකිරීම් (-): ${formatRs(row.totalAdvances)}` : '',
       `------------------------`,
       `💰 *අතට ලැබෙන ශුද්ධ වැටුප: ${formatRs(row.netPayable)}*`,
+      row.isPaid && row.paymentRecord?.paidDate
+        ? `✓ ගෙවූ දිනය: ${formatDateFriendly(row.paymentRecord.paidDate, 'si')}`
+        : '',
       `ස්තුතියි!`,
     ]
       .filter(Boolean)
@@ -246,8 +344,13 @@ export const WorkersPayrollPage: React.FC = () => {
     window.open(`https://wa.me/?text=${encodeURIComponent(rawText)}`, '_blank', 'noopener,noreferrer');
   };
 
+  const paidProgressPct =
+    totals.activePayableWorkers > 0
+      ? Math.min(100, Math.round((totals.paidWorkersCount / totals.activePayableWorkers) * 100))
+      : 0;
+
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4">
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2 no-print">
         <div>
@@ -255,7 +358,11 @@ export const WorkersPayrollPage: React.FC = () => {
             {t(lang, 'සේවක වැටුප්', 'Workers & Payroll')}
           </h1>
           <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
-            {t(lang, 'වැඩ කළ දින, අත්තිකාරම් සහ පඩි පත්‍රිකා', 'Attendance, advances & Sinhala payslips')}
+            {t(
+              lang,
+              'වැඩ කළ දින ගණන, මාස අවසාන ගෙවීම් සහ පඩි පත්‍රිකා',
+              'Days worked, month-end settlements & payment history'
+            )}
           </p>
         </div>
 
@@ -263,7 +370,7 @@ export const WorkersPayrollPage: React.FC = () => {
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-3 py-2 rounded-full border border-slate-200 bg-white font-extrabold text-xs text-[#123d22] outline-none cursor-pointer"
+            className="px-3 py-2 rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)] font-extrabold text-xs text-[#141a15] outline-none cursor-pointer"
           >
             {availableMonths.map((ym) => (
               <option key={ym} value={ym}>
@@ -285,84 +392,116 @@ export const WorkersPayrollPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2x2 Crisp Mobile Summary Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 no-print">
-        <div className="bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-[0_4px_18px_rgba(17,60,33,0.04)]">
-          <div className="text-[11px] font-bold text-slate-500">
-            {t(lang, 'මූලික වැටුප්', 'Base Wages')}
+      {/* Month-End Payroll Payment Progress Hero Card (Soft Lime) */}
+      <div className="bg-[#d8f59d] rounded-[26px] p-4 sm:p-5 text-[#141a15] space-y-3 no-print">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold text-[#2d401c]">
+              {formatYearMonthLabel(selectedMonth, lang)} —{' '}
+              {t(lang, 'මාස අවසාන වැටුප් ගෙවීම් තත්ත්වය', 'Month-End Salary Settlement')}
+            </div>
+            <div className="text-2xl font-extrabold mt-0.5">{formatRs(totals.netPayable)}</div>
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-[#123d22] mt-1 truncate">
-            {formatRs(totals.basePay)}
-          </div>
-        </div>
-        <div className="bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-[0_4px_18px_rgba(17,60,33,0.04)]">
-          <div className="text-[11px] font-bold text-[#1e6637]">
-            {t(lang, 'දීමනා (+)', 'Bonuses (+)')}
-          </div>
-          <div className="text-lg sm:text-xl font-extrabold text-[#1e6637] mt-1 truncate">
-            {formatRs(totals.bonus)}
+          <div className="text-right">
+            <span className="inline-block px-3 py-1 rounded-full bg-white/80 text-xs font-extrabold text-[#141a15]">
+              {t(lang, `වැඩ මුර ${totals.totalDaysWorked}`, `${totals.totalDaysWorked} Days`)}
+            </span>
           </div>
         </div>
-        <div className="bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-[0_4px_18px_rgba(17,60,33,0.04)]">
-          <div className="text-[11px] font-bold text-amber-700">
-            {t(lang, 'අත්තිකාරම් (-)', 'Advances (-)')}
+
+        {/* Paid Progress Bar */}
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px] font-bold text-[#2d401c]">
+            <span>
+              {t(
+                lang,
+                `ගෙවා අවසන්: ${totals.paidWorkersCount} / ${totals.activePayableWorkers} දෙනෙක්`,
+                `Paid: ${totals.paidWorkersCount} / ${totals.activePayableWorkers} workers`
+              )}
+            </span>
+            <span>{paidProgressPct}%</span>
           </div>
-          <div className="text-lg sm:text-xl font-extrabold text-amber-700 mt-1 truncate">
-            {formatRs(totals.advances)}
+          <div className="w-full h-2.5 rounded-full bg-white overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#67b824] transition-all duration-500"
+              style={{ width: `${paidProgressPct}%` }}
+            />
           </div>
         </div>
-        <div className="bg-gradient-to-br from-[#d6f594] to-[#b8e85d] rounded-[22px] p-3.5 text-[#11381e] shadow-xs">
-          <div className="text-[11px] font-extrabold opacity-80">
-            {t(lang, 'ගෙවිය යුතු ඉතිරිය', 'Net Payable')}
+
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="bg-white/75 rounded-2xl p-2">
+            <div className="text-[10px] font-bold text-[#2d401c]/80">
+              {t(lang, 'ගෙවා අවසන්', 'Paid')}
+            </div>
+            <div className="text-xs sm:text-sm font-extrabold text-[#141a15] truncate">
+              {formatRs(totals.paidTotal)}
+            </div>
           </div>
-          <div className="text-lg sm:text-xl font-extrabold mt-1 truncate">
-            {formatRs(totals.netPayable)}
+          <div className="bg-white/75 rounded-2xl p-2">
+            <div className="text-[10px] font-bold text-amber-700">
+              {t(lang, 'ගෙවීමට ඉතිරි', 'Unpaid Due')}
+            </div>
+            <div className="text-xs sm:text-sm font-extrabold text-amber-700 truncate">
+              {formatRs(totals.unpaidTotal)}
+            </div>
+          </div>
+          <div className="bg-white/75 rounded-2xl p-2">
+            <div className="text-[10px] font-bold text-slate-600">
+              {t(lang, 'අත්තිකාරම්', 'Advances')}
+            </div>
+            <div className="text-xs sm:text-sm font-extrabold text-[#141a15] truncate">
+              {formatRs(totals.advances)}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Segmented Pill Sub-Tab Switcher (Eliminates Endless Mobile Scrolling!) */}
-      <div className="flex bg-white p-1 rounded-full border border-slate-200/80 shadow-2xs no-print">
+      {/* 4-Pill Sub-Tab Switcher */}
+      <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.03)] no-print">
         <button
           type="button"
           onClick={() => setSubView('payroll')}
-          className={`flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
-            subView === 'payroll'
-              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
-              : 'text-slate-600 hover:text-slate-900'
+          className={`py-2 px-1.5 rounded-full text-[11px] font-extrabold transition cursor-pointer truncate ${
+            subView === 'payroll' ? 'bg-[#d8f59d] text-[#141a15]' : 'text-slate-500'
           }`}
         >
-          {t(lang, 'වැටුප් සහ පඩි පත්', 'Payroll Sheet')}
+          {t(lang, 'වැටුප්', 'Payroll')}
         </button>
         <button
           type="button"
           onClick={() => setSubView('adjustments')}
-          className={`flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
-            subView === 'adjustments'
-              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
-              : 'text-slate-600 hover:text-slate-900'
+          className={`py-2 px-1.5 rounded-full text-[11px] font-extrabold transition cursor-pointer truncate ${
+            subView === 'adjustments' ? 'bg-[#d8f59d] text-[#141a15]' : 'text-slate-500'
           }`}
         >
-          {t(lang, 'අත්තිකාරම් / දීමනා', 'Advances')}
+          {t(lang, 'අත්තිකාරම්', 'Advances')}
         </button>
         <button
           type="button"
           onClick={() => setSubView('grid')}
-          className={`flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
-            subView === 'grid'
-              ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
-              : 'text-slate-600 hover:text-slate-900'
+          className={`py-2 px-1.5 rounded-full text-[11px] font-extrabold transition cursor-pointer truncate ${
+            subView === 'grid' ? 'bg-[#d8f59d] text-[#141a15]' : 'text-slate-500'
           }`}
         >
-          {t(lang, 'පැමිණීමේ Grid', 'Attendance')}
+          {t(lang, 'පැමිණීම', 'Grid')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubView('history')}
+          className={`py-2 px-1.5 rounded-full text-[11px] font-extrabold transition cursor-pointer truncate ${
+            subView === 'history' ? 'bg-[#d8f59d] text-[#141a15]' : 'text-slate-500'
+          }`}
+        >
+          {t(lang, 'ඉතිහාසය', 'History')}
         </button>
       </div>
 
-      {/* SUBVIEW 1: Mobile-Native Worker Payroll Cards */}
+      {/* SUBVIEW 1: Worker Payroll Cards with Worked Date Chips & Paid Proof */}
       {subView === 'payroll' && (
         <div className="space-y-3 no-print">
           {payrollRows.length === 0 ? (
-            <div className="bg-white rounded-[26px] p-8 text-center space-y-3 border border-slate-100">
+            <div className="bg-white rounded-[26px] p-8 text-center space-y-3 shadow-[0_2px_16px_rgba(0,0,0,0.03)]">
               <p className="text-xs font-semibold text-slate-500">
                 {t(lang, 'තවම සේවකයින් එක් කර නැත.', 'No workers added yet.')}
               </p>
@@ -370,7 +509,7 @@ export const WorkersPayrollPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={openNewWorkerModal}
-                  className="px-5 py-2.5 rounded-full bg-[#1e6637] text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2.5 rounded-full bg-[#92df3c] text-[#141a15] font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{t(lang, 'පළමු සේවකයා එක් කරන්න', 'Add First Worker')}</span>
@@ -382,22 +521,22 @@ export const WorkersPayrollPage: React.FC = () => {
               {payrollRows.map((row) => (
                 <div
                   key={row.worker.id}
-                  className="bg-white rounded-[24px] p-4 border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] space-y-3.5"
+                  className="bg-white rounded-[24px] p-4 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-3"
                 >
-                  {/* Top Row: Avatar + Name + Status Pill */}
+                  {/* Top: Avatar + Name + Days Worked Pill + Status */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-[#eef8dc] text-[#1e6637] font-extrabold text-sm flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#eef8dc] text-[#5ea81e] font-extrabold text-sm flex items-center justify-center shrink-0">
                         {row.worker.name.slice(0, 1)}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-extrabold text-sm text-[#123d22] flex items-center gap-1.5 truncate">
+                        <div className="font-extrabold text-sm text-[#141a15] flex items-center gap-1.5 truncate">
                           <span className="truncate">{row.worker.name}</span>
                           {isOwner && (
                             <button
                               type="button"
                               onClick={() => openEditWorkerModal(row.worker)}
-                              className="text-slate-400 hover:text-[#1e6637] shrink-0 cursor-pointer"
+                              className="text-slate-400 hover:text-[#141a15] shrink-0 cursor-pointer"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -405,8 +544,8 @@ export const WorkersPayrollPage: React.FC = () => {
                         </div>
                         <div className="text-[11px] text-slate-500 font-medium">
                           {formatRs(row.worker.dailyRate)}/{t(lang, 'දින', 'day')} •{' '}
-                          <strong className="text-[#1e6637]">
-                            {row.daysWorked} {t(lang, 'දිනක් වැඩ', 'days')}
+                          <strong className="text-[#141a15]">
+                            {t(lang, `වැඩ කළ දින: ${row.daysWorked}`, `${row.daysWorked} days worked`)}
                           </strong>
                         </div>
                       </div>
@@ -415,7 +554,7 @@ export const WorkersPayrollPage: React.FC = () => {
                     <span
                       className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${
                         row.isPaid
-                          ? 'bg-[#e8f8ed] text-[#1a7a3a]'
+                          ? 'bg-[#d8f59d] text-[#141a15]'
                           : 'bg-amber-50 text-amber-700'
                       }`}
                     >
@@ -423,21 +562,43 @@ export const WorkersPayrollPage: React.FC = () => {
                     </span>
                   </div>
 
-                  {/* Middle Breakdown Strip */}
-                  <div className="grid grid-cols-3 gap-2 bg-[#f8faf7] p-2.5 rounded-2xl text-center">
-                    <div>
-                      <div className="text-[10px] text-slate-500 font-bold">
-                        {t(lang, 'මූලික', 'Base')}
+                  {/* Exact Worked Dates Strip */}
+                  {row.workedDates.length > 0 && (
+                    <div className="bg-[#f6f7f6] rounded-2xl px-3 py-2 space-y-1">
+                      <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1">
+                        <CalendarDays className="w-3 h-3" />
+                        <span>
+                          {t(lang, 'මෙම මස පැමිණි දිනයන්:', 'Dates Worked This Month:')}
+                        </span>
                       </div>
-                      <div className="text-xs font-extrabold text-slate-800">
+                      <div className="flex flex-wrap gap-1">
+                        {row.workedDates.map((iso) => (
+                          <span
+                            key={iso}
+                            className="px-2 py-0.5 rounded-full bg-white text-[#141a15] text-[10px] font-extrabold shadow-2xs"
+                          >
+                            {Number(iso.slice(8))}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 3-Column Breakdown */}
+                  <div className="grid grid-cols-3 gap-2 bg-[#f6f7f6] p-2.5 rounded-2xl text-center">
+                    <div>
+                      <div className="text-[10px] text-slate-400 font-bold">
+                        {t(lang, 'මූලික වැටුප', 'Base')}
+                      </div>
+                      <div className="text-xs font-extrabold text-[#141a15]">
                         {formatRs(row.basePay)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#1e6637] font-bold">
+                      <div className="text-[10px] text-[#5ea81e] font-bold">
                         {t(lang, 'දීමනා (+)', 'Bonus')}
                       </div>
-                      <div className="text-xs font-extrabold text-[#1e6637]">
+                      <div className="text-xs font-extrabold text-[#5ea81e]">
                         {row.totalBonus > 0 ? formatRs(row.totalBonus) : '—'}
                       </div>
                     </div>
@@ -451,13 +612,28 @@ export const WorkersPayrollPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Paid Proof Banner if Paid */}
+                  {row.isPaid && row.paymentRecord && (
+                    <div className="px-3 py-2 rounded-2xl bg-[#eef8dc] text-[11px] font-bold text-[#2d401c] flex flex-wrap items-center justify-between gap-1">
+                      <span>
+                        ✓ {t(lang, 'ගෙවූ මුදල:', 'Paid:')} {formatRs(row.paymentRecord.paidAmount)}
+                      </span>
+                      <span>
+                        {row.paymentRecord.paidDate
+                          ? formatDateFriendly(row.paymentRecord.paidDate, lang)
+                          : ''}
+                        {row.paymentRecord.notes ? ` • ${row.paymentRecord.notes}` : ''}
+                      </span>
+                    </div>
+                  )}
+
                   {/* Bottom Net Payable + Actions */}
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <div>
                       <div className="text-[10px] font-bold text-slate-400">
-                        {t(lang, 'ශුද්ධ ඉතිරිය', 'Net Balance')}
+                        {t(lang, 'මාස අවසාන ඉතිරිය', 'Month-End Balance')}
                       </div>
-                      <div className="text-lg font-extrabold text-[#123d22]">
+                      <div className="text-lg font-extrabold text-[#141a15]">
                         {formatRs(row.netPayable)}
                       </div>
                     </div>
@@ -466,25 +642,31 @@ export const WorkersPayrollPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setPayslipRow(row)}
-                        className="px-3.5 py-2 rounded-full bg-[#eef8dc] hover:bg-[#e1f3c1] text-[#11381e] font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-3.5 py-2 rounded-full bg-[#f6f7f6] hover:bg-[#eef8dc] text-[#141a15] font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <FileText className="w-3.5 h-3.5 text-[#1e6637]" />
+                        <FileText className="w-3.5 h-3.5 text-[#5ea81e]" />
                         <span>{t(lang, 'පඩි පත', 'Payslip')}</span>
                       </button>
 
-                      {isOwner && (
-                        <button
-                          type="button"
-                          onClick={() => toggleSalaryPaid(row)}
-                          className={`px-3.5 py-2 rounded-full font-extrabold text-xs cursor-pointer transition ${
-                            row.isPaid
-                              ? 'bg-slate-100 text-slate-600'
-                              : 'bg-[#1e6637] text-white shadow-2xs'
-                          }`}
-                        >
-                          {row.isPaid ? t(lang, 'අවලංගු', 'Undo') : t(lang, 'ගෙව්වා', 'Pay')}
-                        </button>
-                      )}
+                      {isOwner &&
+                        (row.isPaid ? (
+                          <button
+                            type="button"
+                            onClick={() => undoSalaryPaid(row)}
+                            className="px-3.5 py-2 rounded-full bg-slate-100 text-slate-600 font-extrabold text-xs cursor-pointer"
+                          >
+                            {t(lang, 'අවලංගු', 'Undo')}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openPayModal(row)}
+                            className="px-3.5 py-2 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-xs inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                          >
+                            <Banknote className="w-3.5 h-3.5" />
+                            <span>{t(lang, 'ගෙවන්න', 'Pay')}</span>
+                          </button>
+                        ))}
                     </div>
                   </div>
                 </div>
@@ -499,20 +681,18 @@ export const WorkersPayrollPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 no-print">
           <form
             onSubmit={handleAddAdjustment}
-            className="lg:col-span-5 bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] p-4 sm:p-5 space-y-3.5"
+            className="lg:col-span-5 bg-white rounded-[26px] shadow-[0_2px_16px_rgba(0,0,0,0.03)] p-4 sm:p-5 space-y-3.5"
           >
-            <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+            <h3 className="font-extrabold text-sm sm:text-base text-[#141a15]">
               {t(lang, 'අත්තිකාරම් හෝ දීමනා එක් කරන්න', 'Record Advance or Bonus')}
             </h3>
 
-            <div className="grid grid-cols-2 gap-2 bg-[#f4f6f3] p-1 rounded-full">
+            <div className="grid grid-cols-2 gap-2 bg-[#f6f7f6] p-1 rounded-full">
               <button
                 type="button"
                 onClick={() => setAdjType('advance')}
                 className={`py-2 px-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                  adjType === 'advance'
-                    ? 'bg-amber-500 text-white shadow-xs'
-                    : 'text-slate-600'
+                  adjType === 'advance' ? 'bg-amber-400 text-[#141a15]' : 'text-slate-500'
                 }`}
               >
                 <HandCoins className="w-3.5 h-3.5" />
@@ -522,9 +702,7 @@ export const WorkersPayrollPage: React.FC = () => {
                 type="button"
                 onClick={() => setAdjType('bonus')}
                 className={`py-2 px-3 rounded-full font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                  adjType === 'bonus'
-                    ? 'bg-[#d8f59d] text-[#141a15] shadow-2xs'
-                    : 'text-slate-600'
+                  adjType === 'bonus' ? 'bg-[#d8f59d] text-[#141a15]' : 'text-slate-500'
                 }`}
               >
                 <Award className="w-3.5 h-3.5" />
@@ -539,7 +717,7 @@ export const WorkersPayrollPage: React.FC = () => {
               <select
                 value={adjWorkerId || db.workers[0]?.id || ''}
                 onChange={(e) => setAdjWorkerId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-bold"
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-[#f6f7f6] text-sm font-bold outline-none"
               >
                 {db.workers.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -559,7 +737,7 @@ export const WorkersPayrollPage: React.FC = () => {
                   required
                   value={adjDate}
                   onChange={(e) => setAdjDate(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-xs sm:text-sm font-semibold"
+                  className="w-full px-3 py-2.5 rounded-2xl bg-[#f6f7f6] text-xs sm:text-sm font-semibold outline-none"
                 />
               </div>
               <div>
@@ -574,7 +752,7 @@ export const WorkersPayrollPage: React.FC = () => {
                   value={adjAmount}
                   onChange={(e) => setAdjAmount(e.target.value)}
                   placeholder="2500"
-                  className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-sm font-extrabold"
+                  className="w-full px-3 py-2.5 rounded-2xl bg-[#f6f7f6] text-sm font-extrabold outline-none"
                 />
               </div>
             </div>
@@ -584,12 +762,12 @@ export const WorkersPayrollPage: React.FC = () => {
               value={adjReason}
               onChange={(e) => setAdjReason(e.target.value)}
               placeholder={t(lang, 'විස්තරය (උදා: මැද මාසයේ අත්තිකාරම්)', 'Note / Reason')}
-              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#f9faf8] text-xs sm:text-sm"
+              className="w-full px-3.5 py-2.5 rounded-2xl bg-[#f6f7f6] text-xs sm:text-sm outline-none"
             />
 
             <button
               type="submit"
-              className="w-full py-3 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs sm:text-sm cursor-pointer shadow-sm"
+              className="w-full py-3 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-xs sm:text-sm cursor-pointer shadow-sm"
             >
               {adjType === 'advance'
                 ? t(lang, 'අත්තිකාරම් මුදල සුරකින්න', 'Save Advance')
@@ -597,8 +775,8 @@ export const WorkersPayrollPage: React.FC = () => {
             </button>
           </form>
 
-          <div className="lg:col-span-7 bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] p-4 sm:p-5 space-y-3">
-            <h3 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+          <div className="lg:col-span-7 bg-white rounded-[26px] shadow-[0_2px_16px_rgba(0,0,0,0.03)] p-4 sm:p-5 space-y-3">
+            <h3 className="font-extrabold text-sm sm:text-base text-[#141a15]">
               {formatYearMonthLabel(selectedMonth, lang)} —{' '}
               {t(lang, 'සටහන් ලැයිස්තුව', 'Recorded Adjustments')}
             </h3>
@@ -614,10 +792,10 @@ export const WorkersPayrollPage: React.FC = () => {
                   return (
                     <div
                       key={adj.id}
-                      className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#f8faf7] border border-slate-100"
+                      className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#f6f7f6]"
                     >
                       <div className="min-w-0">
-                        <div className="font-extrabold text-xs sm:text-sm text-[#123d22] truncate">
+                        <div className="font-extrabold text-xs sm:text-sm text-[#141a15] truncate">
                           {w?.name || 'Worker'}
                         </div>
                         <div className="text-[11px] text-slate-500 truncate">
@@ -628,7 +806,7 @@ export const WorkersPayrollPage: React.FC = () => {
                       <div className="flex items-center gap-2 shrink-0">
                         <span
                           className={`font-extrabold text-xs sm:text-sm ${
-                            adj.type === 'advance' ? 'text-amber-700' : 'text-[#1e6637]'
+                            adj.type === 'advance' ? 'text-amber-700' : 'text-[#5ea81e]'
                           }`}
                         >
                           {adj.type === 'advance' ? '-' : '+'}
@@ -653,9 +831,9 @@ export const WorkersPayrollPage: React.FC = () => {
 
       {/* SUBVIEW 3: Visual Attendance Matrix */}
       {subView === 'grid' && (
-        <div className="bg-white rounded-[26px] border border-slate-100 shadow-[0_4px_20px_rgba(17,60,33,0.04)] p-4 sm:p-5 space-y-3 no-print">
+        <div className="bg-white rounded-[26px] shadow-[0_2px_16px_rgba(0,0,0,0.03)] p-4 sm:p-5 space-y-3 no-print">
           <div>
-            <h2 className="font-extrabold text-sm sm:text-base text-[#123d22]">
+            <h2 className="font-extrabold text-sm sm:text-base text-[#141a15]">
               {formatYearMonthLabel(selectedMonth, lang)} —{' '}
               {t(lang, 'පැමිණීමේ සටහන', 'Attendance Matrix')}
             </h2>
@@ -683,7 +861,7 @@ export const WorkersPayrollPage: React.FC = () => {
                       {d.day}
                     </th>
                   ))}
-                  <th className="pl-2 py-2 text-right font-extrabold text-[#1e6637] min-w-[42px]">
+                  <th className="pl-2 py-2 text-right font-extrabold text-[#5ea81e] min-w-[42px]">
                     {t(lang, 'දින', 'Days')}
                   </th>
                 </tr>
@@ -693,7 +871,7 @@ export const WorkersPayrollPage: React.FC = () => {
                   const workedSet = new Set(row.workedDates);
                   return (
                     <tr key={row.worker.id}>
-                      <td className="sticky left-0 bg-white py-2 pr-2 font-bold text-[#123d22] truncate max-w-[115px]">
+                      <td className="sticky left-0 bg-white py-2 pr-2 font-bold text-[#141a15] truncate max-w-[115px]">
                         {row.worker.name.split(' ')[0]}
                       </td>
                       {daysInSelectedMonth.map((d) => {
@@ -704,7 +882,7 @@ export const WorkersPayrollPage: React.FC = () => {
                             <div
                               className={`w-5 h-5 mx-auto rounded-full flex items-center justify-center text-[10px] font-extrabold ${
                                 worked
-                                  ? 'bg-[#84cc16] text-[#11381e]'
+                                  ? 'bg-[#92df3c] text-[#141a15]'
                                   : isRain
                                   ? 'bg-sky-100 text-sky-700'
                                   : 'bg-slate-100 text-slate-300'
@@ -715,7 +893,7 @@ export const WorkersPayrollPage: React.FC = () => {
                           </td>
                         );
                       })}
-                      <td className="pl-2 py-2 text-right font-extrabold text-[#1e6637]">
+                      <td className="pl-2 py-2 text-right font-extrabold text-[#141a15]">
                         {row.daysWorked}
                       </td>
                     </tr>
@@ -727,7 +905,202 @@ export const WorkersPayrollPage: React.FC = () => {
         </div>
       )}
 
-      {/* Add / Edit Worker Bottom-Sheet Modal */}
+      {/* SUBVIEW 4: Month-End Payment History & Lifetime Days Worked */}
+      {subView === 'history' && (
+        <div className="space-y-4 no-print">
+          {/* Lifetime Worker Days & Total Paid Summary */}
+          <div className="bg-white rounded-[26px] shadow-[0_2px_16px_rgba(0,0,0,0.03)] p-4 sm:p-5 space-y-3">
+            <h3 className="font-extrabold text-sm sm:text-base text-[#141a15] flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#5ea81e]" />
+              <span>
+                {t(lang, 'සේවකයන්ගේ සමස්ත වැඩ දින සහ ගෙවීම්', 'Lifetime Days Worked & Total Paid')}
+              </span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {lifetimeStats.map((st) => (
+                <div
+                  key={st.worker.id}
+                  className="p-3.5 rounded-2xl bg-[#f6f7f6] flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-[#141a15] truncate">{st.worker.name}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {t(
+                        lang,
+                        `මුළු වැඩ දින: දින ${st.totalDays} • ගෙවූ මාස: ${st.monthsPaid}`,
+                        `Total worked: ${st.totalDays} days • ${st.monthsPaid} months paid`
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[10px] text-slate-400 font-bold">
+                      {t(lang, 'මුළු ගෙවූ මුදල', 'Total Paid')}
+                    </div>
+                    <div className="font-extrabold text-sm text-[#141a15]">
+                      {formatRs(st.totalPaidAllTime)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Chronological Month-End Payment Records */}
+          <div className="bg-white rounded-[26px] shadow-[0_2px_16px_rgba(0,0,0,0.03)] p-4 sm:p-5 space-y-3">
+            <h3 className="font-extrabold text-sm sm:text-base text-[#141a15] flex items-center gap-2">
+              <History className="w-4 h-4 text-[#5ea81e]" />
+              <span>
+                {t(lang, 'මාස අවසාන වැටුප් ගෙවීම් ඉතිහාසය', 'Month-End Salary Payment History')}
+              </span>
+            </h3>
+
+            {paidHistoryList.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                {t(lang, 'තවම මාස අවසාන වැටුප් ගෙවීම් සටහන් වී නැත.', 'No completed salary payments yet.')}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {paidHistoryList.map((p) => {
+                  const w = db.workers.find((x) => x.id === p.workerId);
+                  return (
+                    <div
+                      key={p.id}
+                      className="p-3.5 rounded-2xl bg-[#f6f7f6] flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-[#141a15] truncate">
+                          {w?.name || 'Worker'}{' '}
+                          <span className="ml-1 px-2 py-0.5 rounded-full bg-[#d8f59d] text-[#141a15] text-[10px]">
+                            {formatYearMonthLabel(p.yearMonth, lang)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {t(lang, `වැඩ දින ${p.daysWorked}`, `${p.daysWorked} days`)} •{' '}
+                          {t(lang, 'ගෙවූ දිනය:', 'Paid:')}{' '}
+                          {p.paidDate ? formatDateFriendly(p.paidDate, lang) : '-'}
+                          {p.notes ? ` • ${p.notes}` : ''}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-extrabold text-sm text-[#5ea81e]">
+                          {formatRs(p.paidAmount)}
+                        </div>
+                        {p.totalAdvances > 0 && (
+                          <div className="text-[10px] text-slate-400">
+                            {t(lang, 'අත්තිකාරම්:', 'Adv:')} {formatRs(p.totalAdvances)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Month-End Payment Confirmation Bottom-Sheet Modal */}
+      {payingRow && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
+          <form
+            onSubmit={confirmMarkPaid}
+            className="bg-white rounded-t-[30px] sm:rounded-[28px] max-w-md w-full p-5 sm:p-6 pb-safe space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-base text-[#141a15] flex items-center gap-2">
+                <Banknote className="w-5 h-5 text-[#5ea81e]" />
+                <span>{t(lang, 'මාස අවසාන වැටුප් ගෙවීම', 'Confirm Salary Payment')}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPayingRow(null)}
+                className="w-8 h-8 rounded-full bg-[#f6f7f6] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-[#f6f7f6] rounded-2xl p-3.5 text-xs space-y-1">
+              <div className="font-extrabold text-sm text-[#141a15]">{payingRow.worker.name}</div>
+              <div className="text-slate-500">
+                {formatYearMonthLabel(payingRow.yearMonth, lang)} •{' '}
+                {t(lang, `වැඩ කළ දින ${payingRow.daysWorked}`, `${payingRow.daysWorked} days worked`)}
+              </div>
+              <div className="pt-1 flex justify-between font-bold text-slate-700">
+                <span>{t(lang, 'ගෙවිය යුතු ශුද්ධ ඉතිරිය:', 'Net Payable Balance:')}</span>
+                <span className="text-[#141a15]">{formatRs(payingRow.netPayable)}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  {t(lang, 'ගෙවන මුදල (රු.) *', 'Paid Amount (Rs.) *')}
+                </label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min="0"
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-[#f6f7f6] font-extrabold text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  {t(lang, 'ගෙවූ දිනය', 'Payment Date')}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-2xl bg-[#f6f7f6] font-semibold text-xs sm:text-sm outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">
+                {t(lang, 'ගෙවූ ආකාරය / සටහන', 'Payment Method / Note')}
+              </label>
+              <input
+                type="text"
+                value={payNote}
+                onChange={(e) => setPayNote(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-[#f6f7f6] text-xs sm:text-sm outline-none"
+              />
+              <div className="flex gap-1.5 mt-1.5">
+                {[
+                  t(lang, 'මුදලින් ගෙවන ලදී (Cash)', 'Paid in Cash'),
+                  t(lang, 'බැංකු ගිණුමට (Bank)', 'Bank Transfer'),
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setPayNote(preset)}
+                    className="px-2.5 py-1 rounded-full bg-[#f6f7f6] hover:bg-[#d8f59d] text-[10px] font-bold text-slate-700 cursor-pointer"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-sm cursor-pointer shadow-sm"
+            >
+              {t(lang, '✓ වැටුප් ගෙවූ බව තහවුරු කරන්න', '✓ Confirm Salary Paid')}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Add / Edit Worker Modal */}
       {showWorkerForm && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
           <form
@@ -735,8 +1108,8 @@ export const WorkersPayrollPage: React.FC = () => {
             className="bg-white rounded-t-[30px] sm:rounded-[28px] max-w-md w-full p-5 sm:p-6 pb-safe space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-base text-[#123d22] flex items-center gap-2">
-                <Users className="w-5 h-5 text-[#1e6637]" />
+              <h3 className="font-extrabold text-base text-[#141a15] flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#5ea81e]" />
                 {editingWorker
                   ? t(lang, 'සේවක විස්තර වෙනස් කරන්න', 'Edit Worker')
                   : t(lang, 'නව සේවකයෙකු එක් කරන්න', 'Add New Worker')}
@@ -744,7 +1117,7 @@ export const WorkersPayrollPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowWorkerForm(false)}
-                className="w-8 h-8 rounded-full bg-[#f4f6f3] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#f6f7f6] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -760,7 +1133,7 @@ export const WorkersPayrollPage: React.FC = () => {
                 value={wName}
                 onChange={(e) => setWName(e.target.value)}
                 placeholder={t(lang, 'උදා: සුනිල් රත්නායක', 'e.g. Sunil Rathnayake')}
-                className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#f9faf8]"
+                className="w-full px-4 py-3 rounded-2xl bg-[#f6f7f6] outline-none"
               />
             </div>
 
@@ -776,7 +1149,7 @@ export const WorkersPayrollPage: React.FC = () => {
                   min="100"
                   value={wRate}
                   onChange={(e) => setWRate(e.target.value)}
-                  className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 bg-[#f9faf8] font-extrabold"
+                  className="w-full px-3.5 py-3 rounded-2xl bg-[#f6f7f6] font-extrabold outline-none"
                 />
               </div>
               <div>
@@ -788,7 +1161,7 @@ export const WorkersPayrollPage: React.FC = () => {
                   value={wPhone}
                   onChange={(e) => setWPhone(e.target.value)}
                   placeholder="0771234567"
-                  className="w-full px-3.5 py-3 rounded-2xl border border-slate-200 bg-[#f9faf8]"
+                  className="w-full px-3.5 py-3 rounded-2xl bg-[#f6f7f6] outline-none"
                 />
               </div>
             </div>
@@ -798,7 +1171,7 @@ export const WorkersPayrollPage: React.FC = () => {
               value={wNotes}
               onChange={(e) => setWNotes(e.target.value)}
               placeholder={t(lang, 'සටහන් (උදා: A කොටස)', 'Notes (e.g. Block A)')}
-              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#f9faf8]"
+              className="w-full px-4 py-3 rounded-2xl bg-[#f6f7f6] outline-none"
             />
 
             <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
@@ -806,7 +1179,7 @@ export const WorkersPayrollPage: React.FC = () => {
                 type="checkbox"
                 checked={wActive}
                 onChange={(e) => setWActive(e.target.checked)}
-                className="rounded text-[#1e6637]"
+                className="rounded text-[#5ea81e]"
               />
               <span>{t(lang, 'සක්‍රිය සේවකයෙකි (Active)', 'Currently active worker')}</span>
             </label>
@@ -834,13 +1207,13 @@ export const WorkersPayrollPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowWorkerForm(false)}
-                  className="px-4 py-2.5 rounded-full bg-[#f4f6f3] text-slate-700 text-xs font-bold cursor-pointer"
+                  className="px-4 py-2.5 rounded-full bg-[#f6f7f6] text-slate-700 text-xs font-bold cursor-pointer"
                 >
                   {t(lang, 'අවලංගු', 'Cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-full bg-[#1e6637] text-white text-xs font-extrabold cursor-pointer"
+                  className="px-6 py-2.5 rounded-full bg-[#92df3c] text-[#141a15] text-xs font-extrabold cursor-pointer"
                 >
                   {t(lang, 'සුරකින්න', 'Save')}
                 </button>
@@ -850,26 +1223,26 @@ export const WorkersPayrollPage: React.FC = () => {
         </div>
       )}
 
-      {/* Printable Sinhala Payslip & WhatsApp Bottom-Sheet Modal */}
+      {/* Printable Sinhala Payslip Modal */}
       {payslipRow && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
           <div className="bg-white rounded-t-[30px] sm:rounded-[28px] max-w-lg w-full p-5 sm:p-6 pb-safe shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 no-print">
-              <h3 className="font-extrabold text-base text-[#123d22]">
+              <h3 className="font-extrabold text-base text-[#141a15]">
                 {t(lang, 'සේවක මාසික පඩි පත්‍රිකාව', 'Monthly Worker Payslip')}
               </h3>
               <button
                 type="button"
                 onClick={() => setPayslipRow(null)}
-                className="w-8 h-8 rounded-full bg-[#f4f6f3] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#f6f7f6] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="border-2 border-[#123d22] rounded-2xl p-4 sm:p-5 space-y-3.5 bg-white">
+            <div className="border-2 border-[#141a15] rounded-2xl p-4 sm:p-5 space-y-3.5 bg-white">
               <div className="text-center border-b border-dashed border-slate-300 pb-3">
-                <h2 className="text-base sm:text-lg font-extrabold text-[#123d22]">
+                <h2 className="text-base sm:text-lg font-extrabold text-[#141a15]">
                   {db.settings.estateName}
                 </h2>
                 <p className="text-xs font-bold text-slate-600 mt-0.5">
@@ -888,8 +1261,8 @@ export const WorkersPayrollPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-[#f4f6f3] rounded-xl p-3 text-xs space-y-1">
-                <div className="font-extrabold text-[#123d22]">
+              <div className="bg-[#f6f7f6] rounded-xl p-3 text-xs space-y-1">
+                <div className="font-extrabold text-[#141a15]">
                   වැඩ කළ මුළු දින ගණන: දින {payslipRow.daysWorked}
                 </div>
                 {payslipRow.workedDates.length > 0 && (
@@ -906,7 +1279,7 @@ export const WorkersPayrollPage: React.FC = () => {
                 </div>
 
                 {payslipRow.bonuses.map((b) => (
-                  <div key={b.id} className="flex justify-between text-[#1e6637] text-xs">
+                  <div key={b.id} className="flex justify-between text-[#5ea81e] text-xs">
                     <span>+ දීමනා ({b.adjustmentDate.slice(5)}):</span>
                     <strong>+{formatRs(b.amount)}</strong>
                   </div>
@@ -919,7 +1292,7 @@ export const WorkersPayrollPage: React.FC = () => {
                   </div>
                 ))}
 
-                <div className="flex justify-between items-center border-t-2 border-[#123d22] pt-2.5 text-sm sm:text-base font-extrabold text-[#123d22]">
+                <div className="flex justify-between items-center border-t-2 border-[#141a15] pt-2.5 text-sm sm:text-base font-extrabold text-[#141a15]">
                   <span>අතට ගෙවිය යුතු ශුද්ධ වැටුප:</span>
                   <span className="text-lg sm:text-xl">{formatRs(payslipRow.netPayable)}</span>
                 </div>
@@ -930,7 +1303,7 @@ export const WorkersPayrollPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => shareViaWhatsApp(payslipRow)}
-                className="flex-1 py-3 px-4 rounded-full bg-[#1e6637] hover:bg-[#154d29] text-white font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 py-3 px-4 rounded-full bg-[#92df3c] hover:bg-[#82cf2d] text-[#141a15] font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Share2 className="w-4 h-4" />
                 <span>{t(lang, 'WhatsApp යවන්න', 'WhatsApp')}</span>
@@ -943,10 +1316,10 @@ export const WorkersPayrollPage: React.FC = () => {
                   setCopiedMsg(true);
                   setTimeout(() => setCopiedMsg(false), 2000);
                 }}
-                className="py-3 px-3.5 rounded-full bg-[#f4f6f3] text-slate-700 font-extrabold text-xs inline-flex items-center gap-1 cursor-pointer"
+                className="py-3 px-3.5 rounded-full bg-[#f6f7f6] text-slate-700 font-extrabold text-xs inline-flex items-center gap-1 cursor-pointer"
               >
                 {copiedMsg ? (
-                  <CheckCircle2 className="w-4 h-4 text-[#1e6637]" />
+                  <CheckCircle2 className="w-4 h-4 text-[#5ea81e]" />
                 ) : (
                   <Copy className="w-4 h-4" />
                 )}
@@ -956,7 +1329,7 @@ export const WorkersPayrollPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="py-3 px-4 rounded-full bg-slate-900 text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="py-3 px-4 rounded-full bg-[#141a15] text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print</span>

@@ -97,6 +97,22 @@ export const DailyEntryPage: React.FC = () => {
     status === 'tapped' && selectedWorkerIds.length > 0 && parsedLiters > 0
       ? round2(parsedLiters / selectedWorkerIds.length)
       : 0;
+  const estTodayDryKg = round2(parsedLiters * db.settings.defaultFactor);
+  const estTodayIncome = round2(estTodayDryKg * db.settings.defaultRatePerKg);
+  const estTodayNetAfterWages = round2(estTodayIncome - dailyWageTotal);
+
+  const monthDailySummary = useMemo(() => {
+    const logs = db.dailyLogs
+      .filter((l) => l.logDate.startsWith(calendarMonth))
+      .sort((a, b) => b.logDate.localeCompare(a.logDate));
+    const totalLitersMonth = round2(
+      logs.filter((l) => l.status === 'tapped').reduce((s, l) => s + Number(l.totalLiters || 0), 0)
+    );
+    const totalCalcIncomeMonth = round2(
+      totalLitersMonth * db.settings.defaultFactor * db.settings.defaultRatePerKg
+    );
+    return { logs, totalLitersMonth, totalCalcIncomeMonth };
+  }, [db.dailyLogs, calendarMonth, db.settings.defaultFactor, db.settings.defaultRatePerKg]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -480,11 +496,40 @@ export const DailyEntryPage: React.FC = () => {
                     Liters
                   </span>
                 </div>
+                {parsedLiters > 0 && (
+                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-center bg-[#f6f7f6] p-2.5 rounded-2xl text-xs">
+                    <div>
+                      <div className="text-[10px] font-semibold text-slate-400">
+                        {t(lang, 'වියළි රබර්', 'Est. Dry')}
+                      </div>
+                      <div className="font-extrabold text-[#141a15]">{estTodayDryKg} kg</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-semibold text-slate-400">
+                        {t(lang, 'අද ගණනය කළ ආදායම', 'Calc. Income')}
+                      </div>
+                      <div className="font-extrabold text-[#5ea81e] truncate">
+                        {formatRs(estTodayIncome)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-semibold text-slate-400">
+                        {t(lang, 'පඩි පසු ඉතිරිය', 'After Wages')}
+                      </div>
+                      <div
+                        className={`font-extrabold truncate ${
+                          estTodayNetAfterWages >= 0 ? 'text-[#141a15]' : 'text-rose-600'
+                        }`}
+                      >
+                        {formatRs(estTodayNetAfterWages)}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {avgPerWorker > 0 && (
-                  <p className="text-[11px] text-[#1e6637] font-bold mt-1.5">
-                    💧 {t(lang, 'අයෙකුට සාමාන්‍යය:', 'Avg/worker:')} {avgPerWorker} L •{' '}
-                    {t(lang, 'වියළි රබර්:', 'Est. Dry:')}{' '}
-                    {round2(parsedLiters * db.settings.defaultFactor)} kg
+                  <p className="text-[11px] text-slate-500 font-semibold mt-1.5">
+                    💧 {t(lang, 'සේවකයෙකුගේ සාමාන්‍යය:', 'Avg per worker:')} {avgPerWorker} L •{' '}
+                    {t(lang, `ගණනය: ×${db.settings.defaultFactor} @ රු.${db.settings.defaultRatePerKg}/kg`, `Formula: ×${db.settings.defaultFactor} @ Rs.${db.settings.defaultRatePerKg}/kg`)}
                   </p>
                 )}
               </div>
@@ -745,6 +790,82 @@ export const DailyEntryPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Month-to-Date Daily Latex & Calculated Income Log */}
+      {monthDailySummary.logs.length > 0 && (
+        <div className="bg-white rounded-[26px] p-4 sm:p-5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-extrabold text-sm text-[#141a15]">
+                {formatYearMonthLabel(calendarMonth, lang)} —{' '}
+                {t(lang, 'දෛනික කිරි සහ ගණනය කළ ආදායම', 'Daily Latex & Calculated Income')}
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                {t(
+                  lang,
+                  `මුළු කිරි: ${monthDailySummary.totalLitersMonth} L • ගණනය කළ ආදායම: ${formatRs(monthDailySummary.totalCalcIncomeMonth)}`,
+                  `Total: ${monthDailySummary.totalLitersMonth} L • Est. Income: ${formatRs(monthDailySummary.totalCalcIncomeMonth)}`
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+            {monthDailySummary.logs.map((log) => {
+              const dayIncome =
+                log.status === 'tapped'
+                  ? round2(
+                      log.totalLiters * db.settings.defaultFactor * db.settings.defaultRatePerKg
+                    )
+                  : 0;
+              const dayWages = log.attendance.reduce(
+                (s, a) => s + Number(a.dailyWageSnapshot || 1500),
+                0
+              );
+              return (
+                <button
+                  key={log.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedDate(log.logDate);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="w-full text-left flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#f6f7f6] hover:bg-[#eef8dc] transition cursor-pointer text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-[#141a15]">
+                      {formatDateFriendly(log.logDate, lang)}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {log.status === 'tapped'
+                        ? t(
+                            lang,
+                            `${log.totalLiters} L • සේවකයින් ${log.attendance.length} (පඩි ${formatRs(dayWages)})`,
+                            `${log.totalLiters} L • ${log.attendance.length} workers (Wages ${formatRs(dayWages)})`
+                          )
+                        : log.status === 'rain'
+                        ? t(lang, '🌧️ වැසි දිනයක්', '🌧️ Rainy Day')
+                        : t(lang, '☀️ නිවාඩු දිනයක්', '☀️ Rest Day')}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    {log.status === 'tapped' ? (
+                      <>
+                        <div className="font-extrabold text-[#141a15]">{formatRs(dayIncome)}</div>
+                        <div className="text-[10px] font-bold text-[#5ea81e]">
+                          {t(lang, 'ඉතිරිය:', 'Net:')} {formatRs(round2(dayIncome - dayWages))}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">—</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
